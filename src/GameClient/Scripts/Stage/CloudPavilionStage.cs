@@ -11,6 +11,7 @@ namespace GameClient.Stage;
 public partial class CloudPavilionStage : Node2D
 {
     public const float PixelsPerUnit = 16f;
+    private const float SkyLayerWidth = 760f;
     private const float LayerWidth = 640f;
     private const float LayerHeight = 270f;
     private const float LayerTopY = -224f; // Floor Y=0 sits cleanly near viewport bottom (224px below top)
@@ -37,9 +38,9 @@ public partial class CloudPavilionStage : Node2D
         ZIndex = -20;
         TextureFilter = TextureFilterEnum.Nearest;
 
-        _skyParallax = CreateParallax(0.08f, -30, out _skySprite);
-        _mtnParallax = CreateParallax(0.22f, -26, out _mtnSprite);
-        _midParallax = CreateParallax(0.45f, -22, out _midSprite);
+        _skyParallax = CreateParallax(0.08f, -30, SkyLayerWidth, repeat: false, out _skySprite);
+        _mtnParallax = CreateParallax(0.22f, -26, LayerWidth, repeat: true, out _mtnSprite);
+        _midParallax = CreateParallax(0.45f, -22, LayerWidth, repeat: true, out _midSprite);
 
         _deckLayer = new StageDeckLayer { ZIndex = -18 };
         AddChild(_deckLayer);
@@ -86,19 +87,19 @@ public partial class CloudPavilionStage : Node2D
         return _hasTextures;
     }
 
-    private Parallax2D CreateParallax(float scrollX, int zIndex, out Sprite2D sprite)
+    private Parallax2D CreateParallax(float scrollX, int zIndex, float width, bool repeat, out Sprite2D sprite)
     {
         var p = new Parallax2D
         {
             ScrollScale = new Vector2(scrollX, 1.0f),
-            RepeatSize = new Vector2(LayerWidth, 0f),
-            RepeatTimes = 3,
+            RepeatSize = repeat ? new Vector2(width, 0f) : Vector2.Zero,
+            RepeatTimes = repeat ? 3 : 1,
             ZIndex = zIndex
         };
         sprite = new Sprite2D
         {
             Centered = false,
-            Position = new Vector2(-LayerWidth * 0.5f, LayerTopY),
+            Position = new Vector2(-width * 0.5f, LayerTopY),
             TextureFilter = TextureFilterEnum.Nearest
         };
         p.AddChild(sprite);
@@ -158,10 +159,9 @@ internal partial class StageDeckLayer : Node2D
         float left = b.LeftX.ToFloat() * PixelsPerUnit;
         float right = b.RightX.ToFloat() * PixelsPerUnit;
         float floorY = -b.FloorY.ToFloat() * PixelsPerUnit;
-        float ceilY = -b.CeilingY.ToFloat() * PixelsPerUnit;
 
         var floorTint = new Color(1f, 1f, 1f).Lerp(new Color(0.95f, 0.72f, 0.70f), _bloodMoonT);
-        var edgeGlow = new Color(0.58f, 0.78f, 0.90f, 0.85f).Lerp(new Color(0.90f, 0.36f, 0.34f, 0.90f), _bloodMoonT);
+        var edgeGlow = new Color(0.58f, 0.78f, 0.90f, 0.45f).Lerp(new Color(0.90f, 0.36f, 0.34f, 0.55f), _bloodMoonT);
 
         // Extend stone skirt beyond arena walls for 20:9 & zoom margin without altering physical bounds.
         float drawLeft = left - 320f;
@@ -179,11 +179,9 @@ internal partial class StageDeckLayer : Node2D
             DrawRect(new Rect2(drawLeft, floorY, drawRight - drawLeft, 80f), new Color(0.13f, 0.16f, 0.22f));
         }
 
-        // Crisp arena boundary pillars & subtle barrier markers strictly at physics left_x / right_x
-        DrawRect(new Rect2(left - 8f, ceilY, 8f, floorY - ceilY + 20f), new Color(0.14f, 0.18f, 0.24f, 0.75f));
-        DrawRect(new Rect2(right, ceilY, 8f, floorY - ceilY + 20f), new Color(0.14f, 0.18f, 0.24f, 0.75f));
-        DrawLine(new Vector2(left, floorY), new Vector2(left, floorY - 40f), edgeGlow, 1.5f);
-        DrawLine(new Vector2(right, floorY), new Vector2(right, floorY - 40f), edgeGlow, 1.5f);
+        // Subtle luminous arena boundary markers strictly at physics left_x / right_x
+        DrawLine(new Vector2(left, floorY), new Vector2(left, floorY - 24f), edgeGlow, 1.5f);
+        DrawLine(new Vector2(right, floorY), new Vector2(right, floorY - 24f), edgeGlow, 1.5f);
 
         // Floating one_way platforms strictly matching arena.json center_x, width, y
         foreach (var plat in _arena.Platforms)
