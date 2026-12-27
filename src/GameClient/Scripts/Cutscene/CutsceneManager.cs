@@ -135,6 +135,7 @@ public partial class CutsceneManager : Node
         _topBar.OffsetBottom = barHeight;
         _bottomBar.OffsetTop = -barHeight;
         float dimAlpha = _ultActive ? 0.62f * _barAmount : (_preMatchActive ? 0.28f * _barAmount : 0f);
+        _backdropDim.Visible = dimAlpha > 0.005f;
         _backdropDim.Color = new Color(0.01f, 0.01f, 0.03f, dimAlpha);
     }
 

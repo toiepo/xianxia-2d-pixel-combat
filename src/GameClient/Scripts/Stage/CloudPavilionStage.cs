@@ -22,12 +22,12 @@ public partial class CloudPavilionStage : Node2D
         ZIndex = -20;
         TextureFilter = TextureFilterEnum.Nearest;
 
-        var farParallax = new Parallax2D { ScrollScale = new Vector2(0.15f, 0.05f), ZIndex = -30 };
+        var farParallax = new Parallax2D { ScrollScale = new Vector2(0.15f, 1.0f), ZIndex = -30 };
         _skyLayer = new StageSkyLayer();
         farParallax.AddChild(_skyLayer);
         AddChild(farParallax);
 
-        var midParallax = new Parallax2D { ScrollScale = new Vector2(0.45f, 0.1f), ZIndex = -25 };
+        var midParallax = new Parallax2D { ScrollScale = new Vector2(0.45f, 1.0f), ZIndex = -25 };
         _midLayer = new StageMidLayer();
         midParallax.AddChild(_midLayer);
         AddChild(midParallax);
@@ -60,7 +60,7 @@ public partial class CloudPavilionStage : Node2D
             }
 
             // Shattered moon (HDR faint glow)
-            var moonPos = new Vector2(85f, -172f);
+            var moonPos = new Vector2(85f, -170f);
             DrawCircle(moonPos, 36f, new Color(0.35f, 0.5f, 0.72f, 0.16f));
             DrawCircle(moonPos, 24f, new Color(1.05f, 1.1f, 1.25f, 0.92f));
             // Fracture cracks across moon
@@ -76,21 +76,21 @@ public partial class CloudPavilionStage : Node2D
         {
             // Distant mountain peaks
             Color m1 = new(0.06f, 0.09f, 0.16f);
-            DrawPolygon(new[] { new Vector2(-720, 40), new Vector2(-460, -135), new Vector2(-240, 40) }, new[] { m1 });
-            DrawPolygon(new[] { new Vector2(-340, 40), new Vector2(-120, -155), new Vector2(110, 40) }, new[] { m1 });
-            DrawPolygon(new[] { new Vector2(20, 40), new Vector2(240, -140), new Vector2(460, 40) }, new[] { m1 });
-            DrawPolygon(new[] { new Vector2(360, 40), new Vector2(580, -120), new Vector2(780, 40) }, new[] { m1 });
+            DrawPolygon(new[] { new Vector2(-720, 20), new Vector2(-460, -135), new Vector2(-240, 20) }, new[] { m1 });
+            DrawPolygon(new[] { new Vector2(-340, 20), new Vector2(-120, -155), new Vector2(110, 20) }, new[] { m1 });
+            DrawPolygon(new[] { new Vector2(20, 20), new Vector2(240, -140), new Vector2(460, 20) }, new[] { m1 });
+            DrawPolygon(new[] { new Vector2(360, 20), new Vector2(580, -120), new Vector2(780, 20) }, new[] { m1 });
 
             // Drifting cloud mist bands
-            DrawRect(new Rect2(-820f, -58f, 1640f, 18f), new Color(0.28f, 0.42f, 0.62f, 0.16f));
-            DrawRect(new Rect2(-820f, -24f, 1640f, 24f), new Color(0.2f, 0.32f, 0.48f, 0.22f));
+            DrawRect(new Rect2(-820f, -78f, 1640f, 18f), new Color(0.28f, 0.42f, 0.62f, 0.18f));
+            DrawRect(new Rect2(-820f, -32f, 1640f, 24f), new Color(0.2f, 0.32f, 0.48f, 0.24f));
 
             // Distant pavilion silhouettes / broken pillars
             Color pillar = new(0.1f, 0.13f, 0.2f);
             for (int x = -480; x <= 480; x += 160)
             {
-                DrawRect(new Rect2(x - 7, -112, 14, 152), pillar);
-                DrawRect(new Rect2(x - 11, -118, 22, 6), new Color(0.14f, 0.18f, 0.28f));
+                DrawRect(new Rect2(x - 7, -125, 14, 145), pillar);
+                DrawRect(new Rect2(x - 11, -131, 22, 6), new Color(0.14f, 0.18f, 0.28f));
             }
         }
     }

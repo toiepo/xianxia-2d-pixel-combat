@@ -36,7 +36,8 @@ public partial class BattleGreyboxController : Node2D
     private VfxQualityController _vfxQuality = null!;
     private GreyboxDebugRenderer _debugRenderer = null!;
     private ArenaCameraController _camera = null!;
-    private ProgressBar _p1Hp = null!, _p1Qi = null!, _p2Hp = null!, _p2Qi = null!;
+    private ProgressBar _p1Hp = null!, _p1Qi = null!, _p1Guard = null!;
+    private ProgressBar _p2Hp = null!, _p2Qi = null!, _p2Guard = null!;
     private Label _timerLabel = null!, _statusLabel = null!;
 
     private double _accumulator;
@@ -57,10 +58,14 @@ public partial class BattleGreyboxController : Node2D
         _camera = GetNode<ArenaCameraController>("ArenaCamera");
         _p1Hp = GetNode<ProgressBar>("HudLayer/P1HpBar");
         _p1Qi = GetNode<ProgressBar>("HudLayer/P1QiBar");
+        _p1Guard = GetNode<ProgressBar>("HudLayer/P1GuardBar");
         _p2Hp = GetNode<ProgressBar>("HudLayer/P2HpBar");
         _p2Qi = GetNode<ProgressBar>("HudLayer/P2QiBar");
+        _p2Guard = GetNode<ProgressBar>("HudLayer/P2GuardBar");
         _timerLabel = GetNode<Label>("HudLayer/TimerLabel");
         _statusLabel = GetNode<Label>("HudLayer/StatusLabel");
+
+        ApplyHudBarStyles();
 
         _assetsRoot = ResolveAssetsRoot();
         _audio.LoadSfxFromDirectory(Path.Combine(_assetsRoot, "Audio", "sfx"));
@@ -210,14 +215,45 @@ public partial class BattleGreyboxController : Node2D
         return "";
     }
 
+    private void ApplyHudBarStyles()
+    {
+        StyleBar(_p1Hp, new Color(0.18f, 0.82f, 0.56f), reverse: false);
+        StyleBar(_p1Qi, new Color(0.22f, 0.65f, 0.90f), reverse: false);
+        StyleBar(_p1Guard, new Color(0.90f, 0.78f, 0.28f), reverse: false);
+
+        StyleBar(_p2Hp, new Color(0.88f, 0.30f, 0.22f), reverse: true);
+        StyleBar(_p2Qi, new Color(0.22f, 0.65f, 0.90f), reverse: true);
+        StyleBar(_p2Guard, new Color(0.90f, 0.78f, 0.28f), reverse: true);
+    }
+
+    private static void StyleBar(ProgressBar bar, Color fillColor, bool reverse)
+    {
+        var bg = new StyleBoxFlat
+        {
+            BgColor = new Color(0.08f, 0.10f, 0.14f, 0.92f),
+            BorderColor = new Color(0.35f, 0.42f, 0.52f, 0.85f),
+            BorderWidthLeft = 1,
+            BorderWidthRight = 1,
+            BorderWidthTop = 1,
+            BorderWidthBottom = 1
+        };
+        var fill = new StyleBoxFlat { BgColor = fillColor };
+
+        bar.AddThemeStyleboxOverride("background", bg);
+        bar.AddThemeStyleboxOverride("fill", fill);
+        bar.FillMode = (int)(reverse ? ProgressBar.FillModeEnum.EndToBegin : ProgressBar.FillModeEnum.BeginToEnd);
+    }
+
     private void UpdateHud()
     {
         if (_sim is not null)
         {
             _p1Hp.MaxValue = _sim.P1.MaxHp; _p1Hp.Value = _sim.P1.Hp;
             _p1Qi.MaxValue = _sim.P1.MaxQi; _p1Qi.Value = _sim.P1.Qi;
+            _p1Guard.MaxValue = _sim.P1.MaxGuard; _p1Guard.Value = _sim.P1.GuardHp.ToFloat();
             _p2Hp.MaxValue = _sim.P2.MaxHp; _p2Hp.Value = _sim.P2.Hp;
             _p2Qi.MaxValue = _sim.P2.MaxQi; _p2Qi.Value = _sim.P2.Qi;
+            _p2Guard.MaxValue = _sim.P2.MaxGuard; _p2Guard.Value = _sim.P2.GuardHp.ToFloat();
             _timerLabel.Text = ((_sim.RoundTimerFrames + 59) / 60).ToString();
         }
         string q = _vfxQuality.IsHighQuality ? "HIGH" : "LOW";

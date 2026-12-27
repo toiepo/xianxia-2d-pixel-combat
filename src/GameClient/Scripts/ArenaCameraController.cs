@@ -12,6 +12,7 @@ public partial class ArenaCameraController : Camera2D
 {
 	public const float PixelsPerUnit = 16f;
 	public const float HalfViewportUnits = 15f;
+	public const float EdgePaddingUnits = 2.0f; // 32px half-width so full 64x64 sprite & wall pillar stay inside viewport
 	public const float CameraYOffsetPx = -96f;
 
 	private float _shakeIntensity;
@@ -44,8 +45,8 @@ public partial class ArenaCameraController : Camera2D
 	public void UpdateCamera(FixedVec2 p1Pos, FixedVec2 p2Pos, ArenaBounds bounds, float delta)
 	{
 		float midX = (p1Pos.X.ToFloat() + p2Pos.X.ToFloat()) * 0.5f;
-		float minCamX = bounds.LeftX.ToFloat() + HalfViewportUnits;
-		float maxCamX = bounds.RightX.ToFloat() - HalfViewportUnits;
+		float minCamX = bounds.LeftX.ToFloat() - EdgePaddingUnits + HalfViewportUnits;
+		float maxCamX = bounds.RightX.ToFloat() + EdgePaddingUnits - HalfViewportUnits;
 
 		float clampedX = minCamX <= maxCamX
 			? Mathf.Clamp(midX, minCamX, maxCamX)
