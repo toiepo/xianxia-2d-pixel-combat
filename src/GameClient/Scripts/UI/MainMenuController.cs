@@ -43,6 +43,7 @@ public partial class MainMenuController : Node2D
         var arena = JsonDataLoader.LoadArenaFromFile(Path.Combine(assetsRoot, "Stages", "cloud_pavilion_01", "arena.json"), reg);
         if (arena.Success && arena.Value is not null)
             _stage.SetArena(arena.Value);
+        _stage.LoadStageAssets(Path.Combine(assetsRoot, "Stages", "cloud_pavilion_01"));
 
         BuildUi();
 

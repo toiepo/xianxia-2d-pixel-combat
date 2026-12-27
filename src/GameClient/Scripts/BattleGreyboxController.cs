@@ -394,6 +394,7 @@ public partial class BattleGreyboxController : Node2D
 
         ApplySessionMode(cfg);
         _stage.SetArena(arena.Value!);
+        _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _debugRenderer.SetSimulation(_sim);
         ReloadAnimationAssets(moves.Value!);
     }
@@ -458,6 +459,7 @@ public partial class BattleGreyboxController : Node2D
         else _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, projs.Value!, _aiProfiles, _bossConfig);
 
         _stage.SetArena(arena.Value!);
+        _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         string animErr = ReloadAnimationAssets(moves.Value!);
         SyncBossPalette();
         _lastReloadMsg = string.IsNullOrEmpty(animErr) ? $"Hot-Reload OK (tick {_sim.Tick})" : $"Data OK, Anim ERR: {animErr}";
@@ -478,9 +480,16 @@ public partial class BattleGreyboxController : Node2D
         }
 
         if (_sim.Match.BattleMode == BattleMode.PvEBoss && _bossConfig is not null)
-            _p2Sprite.ApplyPaletteOverride(_sim.Match.BossPhase >= 2 ? _bossConfig.Phase2Palette : _bossConfig.Phase1Palette);
+        {
+            bool isP2 = _sim.Match.BossPhase >= 2;
+            _p2Sprite.ApplyPaletteOverride(isP2 ? _bossConfig.Phase2Palette : _bossConfig.Phase1Palette);
+            _stage.SetBloodMoon(isP2, immediate: _sim.Tick <= 1);
+        }
         else
+        {
             _p2Sprite.RestoreDefaultP2Palette();
+            _stage.SetBloodMoon(false, immediate: true);
+        }
     }
 
     private string ReloadAnimationAssets(MovesetData moveset)

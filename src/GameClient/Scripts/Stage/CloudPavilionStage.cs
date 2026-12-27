@@ -4,78 +4,123 @@ using Godot;
 namespace GameClient.Stage;
 
 /// <summary>
-/// Xianxia Parallax2D stage (cloud_pavilion_01) at virtual 480x270 resolution.
-/// Uses top-level helper Node2D classes to keep Godot C# ClassDB clean.
+/// Hi-bit Pixel Art Parallax2D stage (cloud_pavilion_01) spanning 640x270 native layers
+/// with RepeatSize for wide 20:9 screens & SuperFreeze zoom, exact arena.json floor/platform
+/// alignment, F5 Hot-Reload support, and smooth Blood Moon (Huyết Nguyệt) shift in Boss Phase 2.
 /// </summary>
 public partial class CloudPavilionStage : Node2D
 {
     public const float PixelsPerUnit = 16f;
+    private const float LayerWidth = 640f;
+    private const float LayerHeight = 270f;
+    private const float LayerTopY = -224f; // Floor Y=0 sits cleanly near viewport bottom (224px below top)
 
+    private Parallax2D _skyParallax = null!;
+    private Parallax2D _mtnParallax = null!;
+    private Parallax2D _midParallax = null!;
+    private Sprite2D _skySprite = null!;
+    private Sprite2D _mtnSprite = null!;
+    private Sprite2D _midSprite = null!;
     private StageDeckLayer _deckLayer = null!;
+
+    private bool _hasTextures;
+    private float _bloodMoonT;
+    private float _bloodMoonTarget;
+
+    private static readonly Color NormalSkyTint = new(1.0f, 1.0f, 1.0f);
+    private static readonly Color BloodSkyTint = new(0.95f, 0.42f, 0.42f);
+    private static readonly Color NormalMidTint = new(1.0f, 1.0f, 1.0f);
+    private static readonly Color BloodMidTint = new(0.92f, 0.50f, 0.48f);
 
     public override void _Ready()
     {
         ZIndex = -20;
         TextureFilter = TextureFilterEnum.Nearest;
 
-        var farParallax = new Parallax2D { ScrollScale = new Vector2(0.15f, 1.0f), ZIndex = -30 };
-        farParallax.AddChild(new StageSkyLayer());
-        AddChild(farParallax);
-
-        var midParallax = new Parallax2D { ScrollScale = new Vector2(0.45f, 1.0f), ZIndex = -25 };
-        midParallax.AddChild(new StageMidLayer());
-        AddChild(midParallax);
+        _skyParallax = CreateParallax(0.08f, -30, out _skySprite);
+        _mtnParallax = CreateParallax(0.22f, -26, out _mtnSprite);
+        _midParallax = CreateParallax(0.45f, -22, out _midSprite);
 
         _deckLayer = new StageDeckLayer { ZIndex = -18 };
         AddChild(_deckLayer);
     }
 
-    public void SetArena(ArenaData arena) => _deckLayer.SetArena(arena);
-}
-
-internal partial class StageSkyLayer : Node2D
-{
-    public override void _Draw()
+    public override void _Process(double delta)
     {
-        DrawRect(new Rect2(-900f, -420f, 1800f, 620f), new Color(0.03f, 0.045f, 0.09f));
-
-        var rng = new RandomNumberGenerator { Seed = 20261227 };
-        for (int i = 0; i < 85; i++)
+        if (!_hasTextures) return;
+        float target = _bloodMoonTarget;
+        if (Mathf.Abs(_bloodMoonT - target) > 0.001f)
         {
-            float sx = rng.RandfRange(-680f, 680f);
-            float sy = rng.RandfRange(-260f, -20f);
-            float b = rng.RandfRange(0.45f, 1.0f);
-            DrawRect(new Rect2(sx, sy, i % 9 == 0 ? 2f : 1f, i % 9 == 0 ? 2f : 1f), new Color(0.75f * b, 0.88f * b, 1.0f * b));
+            _bloodMoonT = Mathf.MoveToward(_bloodMoonT, target, (float)delta * 1.4f);
+            ApplyBloodMoonTint();
         }
-
-        var moonPos = new Vector2(85f, -170f);
-        DrawCircle(moonPos, 36f, new Color(0.35f, 0.5f, 0.72f, 0.16f));
-        DrawCircle(moonPos, 24f, new Color(1.05f, 1.1f, 1.25f, 0.92f));
-        DrawLine(moonPos + new Vector2(-12f, -18f), moonPos + new Vector2(2f, -2f), new Color(0.04f, 0.06f, 0.12f), 2f);
-        DrawLine(moonPos + new Vector2(2f, -2f), moonPos + new Vector2(14f, 14f), new Color(0.04f, 0.06f, 0.12f), 1.5f);
-        DrawLine(moonPos + new Vector2(2f, -2f), moonPos + new Vector2(-8f, 10f), new Color(0.04f, 0.06f, 0.12f), 1.5f);
     }
-}
 
-internal partial class StageMidLayer : Node2D
-{
-    public override void _Draw()
+    public void SetArena(ArenaData arena) => _deckLayer.SetArena(arena);
+
+    public void SetBloodMoon(bool active, bool immediate = false)
     {
-        Color m1 = new(0.06f, 0.09f, 0.16f);
-        DrawPolygon(new[] { new Vector2(-720, 20), new Vector2(-460, -135), new Vector2(-240, 20) }, new[] { m1 });
-        DrawPolygon(new[] { new Vector2(-340, 20), new Vector2(-120, -155), new Vector2(110, 20) }, new[] { m1 });
-        DrawPolygon(new[] { new Vector2(20, 20), new Vector2(240, -140), new Vector2(460, 20) }, new[] { m1 });
-        DrawPolygon(new[] { new Vector2(360, 20), new Vector2(580, -120), new Vector2(780, 20) }, new[] { m1 });
-
-        DrawRect(new Rect2(-820f, -78f, 1640f, 18f), new Color(0.28f, 0.42f, 0.62f, 0.18f));
-        DrawRect(new Rect2(-820f, -32f, 1640f, 24f), new Color(0.2f, 0.32f, 0.48f, 0.24f));
-
-        Color pillar = new(0.1f, 0.13f, 0.2f);
-        for (int x = -480; x <= 480; x += 160)
+        _bloodMoonTarget = active ? 1f : 0f;
+        if (immediate)
         {
-            DrawRect(new Rect2(x - 7, -125, 14, 145), pillar);
-            DrawRect(new Rect2(x - 11, -131, 22, 6), new Color(0.14f, 0.18f, 0.28f));
+            _bloodMoonT = _bloodMoonTarget;
+            ApplyBloodMoonTint();
         }
+    }
+
+    public bool LoadStageAssets(string stageDir)
+    {
+        var skyTex = LoadPng(Path.Combine(stageDir, "layer_0_sky.png"));
+        var mtnTex = LoadPng(Path.Combine(stageDir, "layer_1_mountains.png"));
+        var midTex = LoadPng(Path.Combine(stageDir, "layer_2_midground.png"));
+        var floorTex = LoadPng(Path.Combine(stageDir, "floor_tile.png"));
+        var platTex = LoadPng(Path.Combine(stageDir, "platform_jade.png"));
+
+        _hasTextures = skyTex is not null;
+        if (_skySprite is not null) _skySprite.Texture = skyTex;
+        if (_mtnSprite is not null) _mtnSprite.Texture = mtnTex;
+        if (_midSprite is not null) _midSprite.Texture = midTex;
+
+        _deckLayer.SetTextures(floorTex, platTex);
+        ApplyBloodMoonTint();
+        return _hasTextures;
+    }
+
+    private Parallax2D CreateParallax(float scrollX, int zIndex, out Sprite2D sprite)
+    {
+        var p = new Parallax2D
+        {
+            ScrollScale = new Vector2(scrollX, 1.0f),
+            RepeatSize = new Vector2(LayerWidth, 0f),
+            RepeatTimes = 3,
+            ZIndex = zIndex
+        };
+        sprite = new Sprite2D
+        {
+            Centered = false,
+            Position = new Vector2(-LayerWidth * 0.5f, LayerTopY),
+            TextureFilter = TextureFilterEnum.Nearest
+        };
+        p.AddChild(sprite);
+        AddChild(p);
+        return p;
+    }
+
+    private void ApplyBloodMoonTint()
+    {
+        var skyTint = NormalSkyTint.Lerp(BloodSkyTint, _bloodMoonT);
+        var midTint = NormalMidTint.Lerp(BloodMidTint, _bloodMoonT);
+        if (_skySprite is not null) _skySprite.Modulate = skyTint;
+        if (_mtnSprite is not null) _mtnSprite.Modulate = midTint;
+        if (_midSprite is not null) _midSprite.Modulate = midTint;
+        _deckLayer.SetBloodMoonAmount(_bloodMoonT);
+    }
+
+    private static Texture2D? LoadPng(string path)
+    {
+        if (!File.Exists(path)) return null;
+        var img = new Image();
+        return img.Load(path) == Error.Ok ? ImageTexture.CreateFromImage(img) : null;
     }
 }
 
@@ -83,10 +128,26 @@ internal partial class StageDeckLayer : Node2D
 {
     private const float PixelsPerUnit = CloudPavilionStage.PixelsPerUnit;
     private ArenaData? _arena;
+    private Texture2D? _floorTex;
+    private Texture2D? _platTex;
+    private float _bloodMoonT;
 
     public void SetArena(ArenaData arena)
     {
         _arena = arena;
+        QueueRedraw();
+    }
+
+    public void SetTextures(Texture2D? floorTex, Texture2D? platTex)
+    {
+        _floorTex = floorTex;
+        _platTex = platTex;
+        QueueRedraw();
+    }
+
+    public void SetBloodMoonAmount(float t)
+    {
+        _bloodMoonT = t;
         QueueRedraw();
     }
 
@@ -99,32 +160,44 @@ internal partial class StageDeckLayer : Node2D
         float floorY = -b.FloorY.ToFloat() * PixelsPerUnit;
         float ceilY = -b.CeilingY.ToFloat() * PixelsPerUnit;
 
-        DrawRect(new Rect2(left - 320f, floorY, 320f, 90f), new Color(0.08f, 0.11f, 0.18f, 0.9f));
-        DrawRect(new Rect2(right, floorY, 320f, 90f), new Color(0.08f, 0.11f, 0.18f, 0.9f));
+        var floorTint = new Color(1f, 1f, 1f).Lerp(new Color(0.95f, 0.72f, 0.70f), _bloodMoonT);
+        var edgeGlow = new Color(0.58f, 0.78f, 0.90f, 0.85f).Lerp(new Color(0.90f, 0.36f, 0.34f, 0.90f), _bloodMoonT);
 
-        DrawRect(new Rect2(left, floorY, right - left, 80f), new Color(0.13f, 0.16f, 0.22f));
-        DrawRect(new Rect2(left, floorY, right - left, 6f), new Color(0.28f, 0.34f, 0.44f));
-        DrawLine(new Vector2(left, floorY), new Vector2(right, floorY), new Color(0.58f, 0.72f, 0.88f), 1.5f);
+        // Extend stone skirt beyond arena walls for 20:9 & zoom margin without altering physical bounds.
+        float drawLeft = left - 320f;
+        float drawRight = right + 320f;
 
-        for (float x = left + 24f; x < right; x += 32f)
+        if (_floorTex is not null)
         {
-            DrawLine(new Vector2(x, floorY + 6f), new Vector2(x, floorY + 34f), new Color(0.08f, 0.1f, 0.15f), 1f);
-            DrawRect(new Rect2(x - 10f, floorY + 12f, 6f, 2f), new Color(0.32f, 0.75f, 0.82f, 0.55f));
+            float tileW = _floorTex.GetWidth();
+            float tileH = _floorTex.GetHeight();
+            for (float x = drawLeft; x < drawRight; x += tileW)
+                DrawTextureRect(_floorTex, new Rect2(x, floorY, tileW, tileH), false, floorTint);
+        }
+        else
+        {
+            DrawRect(new Rect2(drawLeft, floorY, drawRight - drawLeft, 80f), new Color(0.13f, 0.16f, 0.22f));
         }
 
-        DrawRect(new Rect2(left - 10f, ceilY, 10f, floorY - ceilY + 20f), new Color(0.16f, 0.2f, 0.28f));
-        DrawRect(new Rect2(right, ceilY, 10f, floorY - ceilY + 20f), new Color(0.16f, 0.2f, 0.28f));
-        DrawLine(new Vector2(left, floorY), new Vector2(left, floorY - 38f), new Color(0.5f, 0.9f, 1.0f, 0.7f), 2f);
-        DrawLine(new Vector2(right, floorY), new Vector2(right, floorY - 38f), new Color(0.5f, 0.9f, 1.0f, 0.7f), 2f);
+        // Crisp arena boundary pillars & subtle barrier markers strictly at physics left_x / right_x
+        DrawRect(new Rect2(left - 8f, ceilY, 8f, floorY - ceilY + 20f), new Color(0.14f, 0.18f, 0.24f, 0.75f));
+        DrawRect(new Rect2(right, ceilY, 8f, floorY - ceilY + 20f), new Color(0.14f, 0.18f, 0.24f, 0.75f));
+        DrawLine(new Vector2(left, floorY), new Vector2(left, floorY - 40f), edgeGlow, 1.5f);
+        DrawLine(new Vector2(right, floorY), new Vector2(right, floorY - 40f), edgeGlow, 1.5f);
 
+        // Floating one_way platforms strictly matching arena.json center_x, width, y
         foreach (var plat in _arena.Platforms)
         {
             float px = plat.Left.ToFloat() * PixelsPerUnit;
             float pw = plat.Width.ToFloat() * PixelsPerUnit;
             float py = -plat.Y.ToFloat() * PixelsPerUnit;
-            DrawRect(new Rect2(px, py, pw, 9f), new Color(0.18f, 0.24f, 0.34f));
-            DrawRect(new Rect2(px + 2f, py + 9f, pw - 4f, 3f), new Color(0.32f, 0.8f, 1.0f, 0.55f));
-            DrawLine(new Vector2(px, py), new Vector2(px + pw, py), new Color(0.75f, 0.92f, 1.0f), 1.5f);
+            if (_platTex is not null)
+                DrawTextureRect(_platTex, new Rect2(px, py, pw, _platTex.GetHeight()), false, floorTint);
+            else
+            {
+                DrawRect(new Rect2(px, py, pw, 9f), new Color(0.18f, 0.24f, 0.34f));
+                DrawLine(new Vector2(px, py), new Vector2(px + pw, py), new Color(0.75f, 0.92f, 1.0f), 1.5f);
+            }
         }
     }
 }
