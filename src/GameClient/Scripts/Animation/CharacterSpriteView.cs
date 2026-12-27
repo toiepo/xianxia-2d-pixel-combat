@@ -47,7 +47,7 @@ public partial class CharacterSpriteView : Node2D
         _material.SetShaderParameter("rim_color", isP2 ? new Color(1.0f, 0.5f, 0.45f) : new Color(0.55f, 0.88f, 1.0f));
         _material.SetShaderParameter("rim_strength", 0.55f);
         _material.SetShaderParameter("fallback_tint", new Color(1.0f, 0.72f, 0.72f));
-        _material.SetShaderParameter("fallback_tint_strength", isP2 ? 0.18f : 0.0f);
+        _material.SetShaderParameter("fallback_tint_strength", isP2 ? 0.38f : 0.0f);
     }
 
     public void TriggerHitFlash() => _flashTimer = FlashDuration;

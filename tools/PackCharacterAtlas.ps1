@@ -18,6 +18,102 @@ $ErrorActionPreference = "Stop"
 
 Add-Type -AssemblyName System.Drawing
 
+# Fast LockBits 4-connected edge BFS flood-fill background remover (keeps interior whites intact)
+if (-not ([System.Management.Automation.PSTypeName]'AtlasBgCleaner').Type) {
+    Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+
+public static class AtlasBgCleaner
+{
+    public static int[] Process(Bitmap cell, int tolerance, bool removeBg)
+    {
+        int w = cell.Width;
+        int h = cell.Height;
+        var rect = new Rectangle(0, 0, w, h);
+        var data = cell.LockBits(rect, ImageLockMode.ReadWrite, PixelFormat.Format32bppArgb);
+        int stride = data.Stride;
+        byte[] buf = new byte[stride * h];
+        Marshal.Copy(data.Scan0, buf, 0, buf.Length);
+
+        if (removeBg)
+        {
+            int[] cx = { 0, w - 1, 0, w - 1 };
+            int[] cy = { 0, 0, h - 1, h - 1 };
+            int sumR = 0, sumG = 0, sumB = 0;
+            for (int k = 0; k < 4; k++)
+            {
+                int i = cy[k] * stride + cx[k] * 4;
+                sumB += buf[i];
+                sumG += buf[i + 1];
+                sumR += buf[i + 2];
+            }
+            int bgR = sumR / 4, bgG = sumG / 4, bgB = sumB / 4;
+
+            bool[] visited = new bool[w * h];
+            var queue = new Queue<int>(w * 2 + h * 2);
+
+            Action<int, int> tryEnqueue = (x, y) =>
+            {
+                int id = y * w + x;
+                if (visited[id]) return;
+                int p = y * stride + x * 4;
+                if (buf[p + 3] == 0) { visited[id] = true; queue.Enqueue(id); return; }
+                int dr = Math.Abs(buf[p + 2] - bgR);
+                int dg = Math.Abs(buf[p + 1] - bgG);
+                int db = Math.Abs(buf[p] - bgB);
+                if (dr <= tolerance && dg <= tolerance && db <= tolerance)
+                {
+                    visited[id] = true;
+                    queue.Enqueue(id);
+                }
+            };
+
+            for (int x = 0; x < w; x++) { tryEnqueue(x, 0); tryEnqueue(x, h - 1); }
+            for (int y = 0; y < h; y++) { tryEnqueue(0, y); tryEnqueue(w - 1, y); }
+
+            while (queue.Count > 0)
+            {
+                int id = queue.Dequeue();
+                int x = id % w;
+                int y = id / w;
+                int p = y * stride + x * 4;
+                buf[p + 3] = 0; // transparent
+
+                if (x > 0) tryEnqueue(x - 1, y);
+                if (x + 1 < w) tryEnqueue(x + 1, y);
+                if (y > 0) tryEnqueue(x, y - 1);
+                if (y + 1 < h) tryEnqueue(x, y + 1);
+            }
+        }
+
+        int minX = w, minY = h, maxX = -1, maxY = -1;
+        for (int y = 0; y < h; y++)
+        {
+            int row = y * stride;
+            for (int x = 0; x < w; x++)
+            {
+                if (buf[row + x * 4 + 3] > 12)
+                {
+                    if (x < minX) minX = x;
+                    if (y < minY) minY = y;
+                    if (x > maxX) maxX = x;
+                    if (y > maxY) maxY = y;
+                }
+            }
+        }
+
+        Marshal.Copy(buf, 0, data.Scan0, buf.Length);
+        cell.UnlockBits(data);
+        return maxX < minX ? new[] { 1, 0, 0, 0, 0 } : new[] { 0, minX, minY, maxX - minX + 1, maxY - minY + 1 };
+    }
+}
+"@
+}
+
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $rawDir   = Join-Path $repoRoot "Assets\Raw\$CharacterId"
 $charDir  = Join-Path $repoRoot "Assets\Characters\$CharacterId"
@@ -89,39 +185,8 @@ if ($totalPlanned -gt $atlasMaxFrames) {
 
 function Remove-SolidBackgroundAndGetBounds {
     param([System.Drawing.Bitmap]$Cell, [int]$Tol, [bool]$DoRemove)
-    $w = $Cell.Width; $h = $Cell.Height
-    $corners = @(
-        $Cell.GetPixel(0, 0),
-        $Cell.GetPixel($w - 1, 0),
-        $Cell.GetPixel(0, $h - 1),
-        $Cell.GetPixel($w - 1, $h - 1)
-    )
-    $bgR = [int](($corners | Measure-Object R -Average).Average)
-    $bgG = [int](($corners | Measure-Object G -Average).Average)
-    $bgB = [int](($corners | Measure-Object B -Average).Average)
-
-    $minX = $w; $minY = $h; $maxX = -1; $maxY = -1
-    for ($y = 0; $y -lt $h; $y++) {
-        for ($x = 0; $x -lt $w; $x++) {
-            $p = $Cell.GetPixel($x, $y)
-            if ($DoRemove -and $p.A -gt 0) {
-                $dr = [math]::Abs([int]$p.R - $bgR)
-                $dg = [math]::Abs([int]$p.G - $bgG)
-                $db = [math]::Abs([int]$p.B - $bgB)
-                if ($dr -le $Tol -and $dg -le $Tol -and $db -le $Tol) {
-                    $Cell.SetPixel($x, $y, [System.Drawing.Color]::Transparent)
-                    continue
-                }
-            }
-            if ($Cell.GetPixel($x, $y).A -gt 12) {
-                if ($x -lt $minX) { $minX = $x }
-                if ($y -lt $minY) { $minY = $y }
-                if ($x -gt $maxX) { $maxX = $x }
-                if ($y -gt $maxY) { $maxY = $y }
-            }
-        }
-    }
-    return @{ Empty = ($maxX -lt $minX); X = $minX; Y = $minY; W = ($maxX - $minX + 1); H = ($maxY - $minY + 1) }
+    $res = [AtlasBgCleaner]::Process($Cell, $Tol, $DoRemove)
+    return @{ Empty = ($res[0] -eq 1); X = $res[1]; Y = $res[2]; W = $res[3]; H = $res[4] }
 }
 
 New-Item -ItemType Directory -Force -Path (Split-Path -Parent $outPng) | Out-Null
