@@ -77,6 +77,7 @@ public struct FighterState
     public sbyte Facing;
     public bool IsGrounded;
     public int CoyoteTimer;
+    public int JumpsUsed;
 
     public int Hp;
     public int MaxHp;

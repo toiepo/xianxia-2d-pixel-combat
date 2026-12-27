@@ -196,15 +196,30 @@ public static class CombatHFSM
             return true;
         }
 
-        if (best == InputButtons.Jump && (fighter.IsGrounded || fighter.CoyoteTimer > 0))
+        if (best == InputButtons.Jump)
         {
-            fighter.Buffer.ConsumeButton(InputButtons.Jump);
-            fighter.Velocity = new FixedVec2(fighter.Velocity.X, stats.JumpForce);
-            fighter.IsGrounded = false;
-            fighter.CoyoteTimer = 0;
-            fighter.State = FighterStateId.JumpUp;
-            fighter.StateFrame = 0;
-            return true;
+            if (fighter.IsGrounded || fighter.CoyoteTimer > 0)
+            {
+                fighter.Buffer.ConsumeButton(InputButtons.Jump);
+                fighter.Velocity = new FixedVec2(fighter.Velocity.X, stats.JumpForce);
+                fighter.IsGrounded = false;
+                fighter.CoyoteTimer = 0;
+                fighter.JumpsUsed = 1;
+                fighter.State = FighterStateId.JumpUp;
+                fighter.StateFrame = 0;
+                return true;
+            }
+
+            int effectiveUsed = fighter.JumpsUsed == 0 ? 1 : fighter.JumpsUsed;
+            if (effectiveUsed < stats.MaxJumps)
+            {
+                fighter.Buffer.ConsumeButton(InputButtons.Jump);
+                fighter.Velocity = new FixedVec2(fighter.Velocity.X, stats.JumpForce);
+                fighter.JumpsUsed = effectiveUsed + 1;
+                fighter.State = FighterStateId.JumpUp;
+                fighter.StateFrame = 0;
+                return true;
+            }
         }
 
         var requiredZone = fighter.IsGrounded ? UsableInFlags.Ground : UsableInFlags.Air;

@@ -100,7 +100,10 @@ public static class CharacterMotor
         fighter.IsGrounded = landed;
 
         if (landed)
+        {
             fighter.CoyoteTimer = stats.CoyoteFrames;
+            fighter.JumpsUsed = 0;
+        }
         else if (fighter.CoyoteTimer > 0)
             fighter.CoyoteTimer--;
     }

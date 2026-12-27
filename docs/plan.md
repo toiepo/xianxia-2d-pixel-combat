@@ -140,7 +140,7 @@
   "default_hurtbox": { "offset_x": 0.0, "offset_y": 0.85, "width": 1.0, "height": 1.7 },
   "pve": {
     "max_hp": 1000, "max_qi": 100, "guard_max": 100,
-    "move_speed": 6.5, "jump_force": 14.0, "dash_speed": 18.0,
+    "move_speed": 6.5, "jump_force": 14.0, "max_jumps": 2, "dash_speed": 18.0,
     "gravity_up": 32.0, "gravity_down": 48.0, "ground_friction": 35.0, "coyote_frames": 5,
     "dash_duration_frames": 12, "dash_cooldown_frames": 24, "dash_iframe_frames": 10,
     "parry_window_frames": 7, "parry_whiff_recovery_frames": 14,
@@ -149,7 +149,7 @@
   },
   "pvp": {
     "max_hp": 1000, "max_qi": 100, "guard_max": 100,
-    "move_speed": 6.0, "jump_force": 13.5, "dash_speed": 16.0,
+    "move_speed": 6.0, "jump_force": 13.5, "max_jumps": 2, "dash_speed": 16.0,
     "gravity_up": 32.0, "gravity_down": 48.0, "ground_friction": 35.0, "coyote_frames": 5,
     "dash_duration_frames": 12, "dash_cooldown_frames": 30, "dash_iframe_frames": 8,
     "parry_window_frames": 6, "parry_whiff_recovery_frames": 16,

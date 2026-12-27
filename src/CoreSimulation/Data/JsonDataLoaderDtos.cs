@@ -78,6 +78,7 @@ internal sealed class CombatModeStatsDto
     [JsonPropertyName("guard_max")] public int GuardMax { get; set; }
     [JsonPropertyName("move_speed")] public decimal MoveSpeed { get; set; }
     [JsonPropertyName("jump_force")] public decimal JumpForce { get; set; }
+    [JsonPropertyName("max_jumps")] public int MaxJumps { get; set; } = 1;
     [JsonPropertyName("dash_speed")] public decimal DashSpeed { get; set; }
     [JsonPropertyName("gravity_up")] public decimal GravityUp { get; set; }
     [JsonPropertyName("gravity_down")] public decimal GravityDown { get; set; }

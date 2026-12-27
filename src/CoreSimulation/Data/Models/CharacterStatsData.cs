@@ -32,6 +32,7 @@ public readonly struct CombatModeStats
     public int GuardMax { get; init; }
     public FixedInt MoveSpeed { get; init; }
     public FixedInt JumpForce { get; init; }
+    public int MaxJumps { get; init; }
     public FixedInt DashSpeed { get; init; }
     public FixedInt GravityUp { get; init; }
     public FixedInt GravityDown { get; init; }

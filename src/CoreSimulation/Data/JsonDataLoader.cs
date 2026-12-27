@@ -123,6 +123,7 @@ public static class JsonDataLoader
         MaxHp = d.MaxHp, MaxQi = d.MaxQi, GuardMax = d.GuardMax,
         MoveSpeed = FixedInt.FromDecimal(d.MoveSpeed),
         JumpForce = FixedInt.FromDecimal(d.JumpForce),
+        MaxJumps = System.Math.Max(1, d.MaxJumps),
         DashSpeed = FixedInt.FromDecimal(d.DashSpeed),
         GravityUp = FixedInt.FromDecimal(d.GravityUp),
         GravityDown = FixedInt.FromDecimal(d.GravityDown),
