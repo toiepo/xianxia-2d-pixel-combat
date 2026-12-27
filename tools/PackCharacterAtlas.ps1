@@ -151,8 +151,8 @@ $specs = @(
     @{ Name = "guard";           File = "guard.png";           Cols = 3; Rows = 1; Frames = 3;  Loop = $true;  Ticks = @(4,5,5); RefFrame = 0 }
     @{ Name = "blockstun";       File = "blockstun.png";       Cols = 3; Rows = 1; Frames = 3;  Loop = $false; Ticks = @(3,4,4); RefFrame = 2 }
     @{ Name = "parry";           File = "parry.png";           Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(2,2,2,3,3,4) }
-    @{ Name = "hit";             File = "hit.png";             Cols = 5; Rows = 1; Frames = 5;  Loop = $false; Ticks = @(3,3,3,4,4) }
-    @{ Name = "air_hit";         File = "air_hit.png";         Cols = 5; Rows = 1; Frames = 5;  Loop = $false; Ticks = @(3,3,3,4,4) }
+    @{ Name = "hit";             File = "hit.png";             Cols = 3; Rows = 1; Frames = 3;  Loop = $false; Ticks = @(3,4,5); RefFrame = 2 }
+    @{ Name = "air_hit";         File = "air_hit.png";         Cols = 3; Rows = 1; Frames = 3;  Loop = $false; Ticks = @(4,4,4); RefFrame = 0 }
     @{ Name = "knockdown";       File = "knockdown.png";       Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(3,3,3,4,4,4) }
     @{ Name = "getup";           File = "getup.png";           Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(3,3,3,4,4,4) }
     @{ Name = "victory";         File = "victory.png";         Cols = 3; Rows = 2; Frames = 6;  Loop = $true;  Ticks = @(5,5,5,5,5,5) }

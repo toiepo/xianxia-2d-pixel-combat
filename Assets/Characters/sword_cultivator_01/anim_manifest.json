@@ -537,6 +537,40 @@
                                                         "ticks":  4
                                                     }
                                                 ]
-                                 }
+                                 },
+                       "hit":  {
+                                   "loop":  false,
+                                   "frames":  [
+                                                  {
+                                                      "index":  112,
+                                                      "ticks":  3
+                                                  },
+                                                  {
+                                                      "index":  113,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  114,
+                                                      "ticks":  5
+                                                  }
+                                              ]
+                               },
+                       "air_hit":  {
+                                       "loop":  false,
+                                       "frames":  [
+                                                      {
+                                                          "index":  115,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  116,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  117,
+                                                          "ticks":  4
+                                                      }
+                                                  ]
+                                   }
                    }
 }
