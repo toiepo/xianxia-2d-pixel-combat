@@ -142,10 +142,10 @@ $specs = @(
     @{ Name = "dash";            File = "dash.png";            Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(2,2,2,2,2,2) }
     @{ Name = "atk_1";           File = "atk_1.png";           Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(2,2,1,1,3,3,4,3) }
     @{ Name = "atk_2";           File = "atk_2.png";           Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(3,3,2,1,2,3,4,4) }
-    @{ Name = "atk_3";           File = "atk_3.png";           Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(3,3,2,2,2,2,3,3,4,4) }
+    @{ Name = "atk_3";           File = "atk_3.png";           Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(3,3,2,2,2,2,3,3,4,4); RefFrame = 9 }
     @{ Name = "air_atk_1";       File = "air_atk_1.png";       Cols = 4; Rows = 2; Frames = 7;  Loop = $false; Ticks = @(2,2,1,2,2,3,4) }
     @{ Name = "skill_1";         File = "skill_1.png";         Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(3,3,2,2,2,2,3,3,3,3) }
-    @{ Name = "skill_2";         File = "skill_2.png";         Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(2,2,2,2,3,3,3,3,4,4) }
+    @{ Name = "skill_2";         File = "skill_2.png";         Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(2,2,2,2,3,3,3,3,4,4); RefFrame = 9 }
     @{ Name = "ult_freeze_pose"; File = "ult_freeze_pose.png"; Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(4,4,4,4,4,4) }
     @{ Name = "ult_cast";        File = "ult_cast.png";        Cols = 4; Rows = 4; Frames = 16; Loop = $false; Ticks = @(2,2,3,3,3,3,3,3,3,3,3,3,3,3,4,4) }
     @{ Name = "guard";           File = "guard.png";           Cols = 4; Rows = 1; Frames = 4;  Loop = $true;  Ticks = @(4,4,4,4) }
@@ -247,6 +247,22 @@ foreach ($s in $present) {
     $srcBmp = [System.Drawing.Bitmap]::FromFile($srcPath)
     $cw = [int]([math]::Floor($srcBmp.Width / $s.Cols))
     $ch = [int]([math]::Floor($srcBmp.Height / $s.Rows))
+    $clipScale = $uniformScale
+    if ($s.ContainsKey("RefFrame") -and $s.RefFrame -ge 0 -and $TargetIdleHeightPx -gt 0) {
+        $rf = [int]$s.RefFrame
+        $rcol = $rf % $s.Cols
+        $rrow = [math]::Floor($rf / $s.Cols)
+        $refCell = New-Object System.Drawing.Bitmap $cw, $ch, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $rcg = [System.Drawing.Graphics]::FromImage($refCell)
+        $rcg.DrawImage($srcBmp, (New-Object System.Drawing.Rectangle 0, 0, $cw, $ch), ($rcol * $cw), ($rrow * $ch), $cw, $ch, [System.Drawing.GraphicsUnit]::Pixel)
+        $rcg.Dispose()
+        $rb = Remove-SolidBackgroundAndGetBounds -Cell $refCell -Tol $BgTolerance -DoRemove (-not $SkipBgRemove)
+        $refCell.Dispose()
+        if (-not $rb.Empty) {
+            $clipScale = $TargetIdleHeightPx / [double]$rb.H
+            Write-Host ("Calibrated {0} from ref frame {1} (H={2}px -> target={3}px) : {4:N4}" -f $s.Name, $rf, $rb.H, $TargetIdleHeightPx, $clipScale)
+        }
+    }
     $frameEntries = @()
 
     for ($f = 0; $f -lt $s.Frames; $f++) {
@@ -262,7 +278,7 @@ foreach ($s in $present) {
         $destY = [math]::Floor($nextIndex / $atlasCols) * $CellSize
 
         if (-not $bounds.Empty) {
-            $scale = $uniformScale
+            $scale = $clipScale
             if (($bounds.W * $scale) -gt $CellSize -or ($bounds.H * $scale) -gt $CellSize) {
                 $scale = [math]::Min($CellSize / [double]$bounds.W, $CellSize / [double]$bounds.H)
             }
