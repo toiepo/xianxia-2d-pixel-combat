@@ -13,6 +13,8 @@ public sealed class FighterDebugView
     public required FixedVec2 Position { get; init; }
     public required sbyte Facing { get; init; }
     public required string StateLabel { get; init; }
+    public required int StateFrame { get; init; }
+    public required string AnimStateName { get; init; }
     public required int Hp { get; init; }
     public required int MaxHp { get; init; }
     public required int Qi { get; init; }
@@ -210,6 +212,9 @@ public sealed class BattleSimulation
         var stateLabel = f.State == FighterStateId.Move && f.CurrentMoveId != 0
             ? Registry.GetName(f.CurrentMoveId)
             : f.State.ToString().ToLowerInvariant();
+        var animStateName = f.State == FighterStateId.Move && Moveset.TryGetMove(f.CurrentMoveId, out var animMove) && animMove is not null
+            ? Registry.GetName(animMove.AnimStateId)
+            : stateLabel;
 
         var hitboxes = new List<FixedRect>();
         if (f.State == FighterStateId.Move && Moveset.TryGetMove(f.CurrentMoveId, out var move) && move is not null)
@@ -222,6 +227,7 @@ public sealed class BattleSimulation
         return new FighterDebugView
         {
             PlayerIndex = index, Position = f.Position, Facing = f.Facing, StateLabel = stateLabel,
+            StateFrame = f.StateFrame, AnimStateName = animStateName,
             Hp = f.Hp, MaxHp = f.MaxHp, Qi = f.Qi, MaxQi = f.MaxQi,
             GuardHp = f.GuardHp, MaxGuard = f.MaxGuard, ComboCount = f.ComboCount, JuggleHits = f.JuggleHits,
             HitstopFrames = f.HitstopFrames, IsInvulnerable = f.IsInvulnerable,

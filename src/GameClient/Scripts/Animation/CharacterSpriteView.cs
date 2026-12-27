@@ -1,0 +1,85 @@
+using CoreSimulation.Combat;
+using Godot;
+
+namespace GameClient.Animation;
+
+/// <summary>
+/// Renders a fighter directly from GameStateSnapshot using anim_manifest.json (zero-string lookup),
+/// Nearest texture filtering, and the Master Character Shader (Hit Flash, Palette Swap, Rim Light).
+/// </summary>
+public partial class CharacterSpriteView : Node2D
+{
+    public const float PixelsPerUnit = 16f;
+
+    private Sprite2D _sprite = null!;
+    private ShaderMaterial _material = null!;
+    private float _flashTimer;
+    private const float FlashDuration = 0.09f;
+
+    public Sprite2D Sprite => _sprite;
+
+    public override void _Ready()
+    {
+        ZIndex = 0;
+        TextureFilter = TextureFilterEnum.Nearest;
+
+        _sprite = new Sprite2D
+        {
+            Centered = false,
+            RegionEnabled = true,
+            TextureFilter = TextureFilterEnum.Nearest
+        };
+
+        var shader = GD.Load<Shader>("res://Shaders/character_master.gdshader");
+        _material = new ShaderMaterial { Shader = shader };
+        _sprite.Material = _material;
+        AddChild(_sprite);
+    }
+
+    public void ConfigureVisuals(Texture2D sheet, AnimManifest manifest, bool isP2)
+    {
+        _sprite.Texture = sheet;
+        _sprite.Offset = new Vector2(-manifest.Pivot.X, -manifest.Pivot.Y);
+
+        _material.SetShaderParameter("enable_palette_swap", isP2);
+        _material.SetShaderParameter("swap_tolerance", 0.14f);
+        _material.SetShaderParameter("rim_color", isP2 ? new Color(1.0f, 0.5f, 0.45f) : new Color(0.55f, 0.88f, 1.0f));
+        _material.SetShaderParameter("rim_strength", 0.55f);
+        _material.SetShaderParameter("fallback_tint", new Color(1.0f, 0.72f, 0.72f));
+        _material.SetShaderParameter("fallback_tint_strength", isP2 ? 0.18f : 0.0f);
+    }
+
+    public void TriggerHitFlash() => _flashTimer = FlashDuration;
+
+    public void ResetEffects()
+    {
+        _flashTimer = 0f;
+        _material.SetShaderParameter("flash_amount", 0f);
+    }
+
+    public void ApplySnapshot(in FighterState fighter, AnimManifest? manifest, float delta)
+    {
+        Position = new Vector2(fighter.Position.X.ToFloat() * PixelsPerUnit, -fighter.Position.Y.ToFloat() * PixelsPerUnit);
+        _sprite.FlipH = fighter.Facing < 0;
+
+        if (manifest is not null)
+        {
+            var clip = manifest.ResolveClip(fighter.State, fighter.CurrentMoveId);
+            if (clip is not null)
+            {
+                int frameIndex = clip.SampleFrameIndex(fighter.StateFrame);
+                _sprite.RegionRect = manifest.GetFrameRect(frameIndex);
+            }
+        }
+
+        if (_flashTimer > 0f)
+        {
+            _flashTimer = System.Math.Max(0f, _flashTimer - delta);
+            _material.SetShaderParameter("flash_amount", _flashTimer / FlashDuration);
+        }
+        else
+        {
+            _material.SetShaderParameter("flash_amount", 0f);
+        }
+    }
+}
