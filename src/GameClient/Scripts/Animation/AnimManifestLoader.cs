@@ -137,6 +137,8 @@ public static class AnimManifestLoader
             MapState(byState, FighterStateId.AirHitstun, clips, "air_hit");
             MapState(byState, FighterStateId.Knockdown, clips, "knockdown");
             MapState(byState, FighterStateId.Getup, clips, "getup");
+            MapState(byState, FighterStateId.Victory, clips, "victory");
+            MapState(byState, FighterStateId.Defeat, clips, "defeat");
 
             var byMove = new Dictionary<ushort, AnimClip>(moveset.Moves.Length);
             foreach (var m in moveset.Moves)

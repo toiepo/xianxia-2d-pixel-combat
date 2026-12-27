@@ -1,0 +1,31 @@
+{
+  "boss_id": "boss_sword_demon_01",
+  "display_name": "Huyết Kiếm Ma Tôn",
+  "base_character_id": "sword_cultivator_01",
+  "max_hp": 1800,
+  "qi_gain_multiplier": 1.35,
+  "phase2_hp_threshold_percent": 50,
+  "phase2_damage_multiplier": 1.25,
+  "phase2_cooldown_scale": 0.70,
+  "phase2_freeze_frames": 24,
+  "phase1_ai_profile": "boss_phase_1",
+  "phase2_ai_profile": "boss_phase_2",
+  "phase1_palette": {
+    "tint_r": 160,
+    "tint_g": 45,
+    "tint_b": 65,
+    "tint_strength": 0.52,
+    "rim_r": 255,
+    "rim_g": 95,
+    "rim_b": 95
+  },
+  "phase2_palette": {
+    "tint_r": 230,
+    "tint_g": 55,
+    "tint_b": 35,
+    "tint_strength": 0.68,
+    "rim_r": 255,
+    "rim_g": 205,
+    "rim_b": 70
+  }
+}

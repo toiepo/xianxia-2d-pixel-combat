@@ -13,7 +13,12 @@ public enum SimulationEventType : byte
     GuardBreak = 5,
     Vfx = 6,
     Sfx = 7,
-    SuperFreeze = 8
+    SuperFreeze = 8,
+    RoundStart = 9,
+    Ko = 10,
+    RoundEnd = 11,
+    MatchEnd = 12,
+    BossPhaseChanged = 13
 }
 
 /// <summary>

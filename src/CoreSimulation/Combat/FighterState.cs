@@ -22,7 +22,9 @@ public enum FighterStateId : byte
     Hitstun = 13,
     AirHitstun = 14,
     Knockdown = 15,
-    Getup = 16
+    Getup = 16,
+    Victory = 17,
+    Defeat = 18
 }
 
 [Flags]

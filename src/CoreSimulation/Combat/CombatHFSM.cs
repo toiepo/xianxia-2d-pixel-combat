@@ -25,7 +25,8 @@ public static class CombatHFSM
         ref SimulationEventBuffer events,
         bool emitEvents,
         int currentTick,
-        out int triggeredSuperFreeze)
+        out int triggeredSuperFreeze,
+        FixedInt cooldownScale = default)
     {
         triggeredSuperFreeze = 0;
         var stats = statsData.GetStats(mode);
@@ -68,6 +69,12 @@ public static class CombatHFSM
 
         switch (fighter.State)
         {
+            case FighterStateId.Victory or FighterStateId.Defeat:
+                fighter.StateFrame++;
+                fighter.Velocity = new FixedVec2(FixedInt.Zero, fighter.IsGrounded ? FixedInt.Zero : fighter.Velocity.Y);
+                CharacterMotor.Step(ref fighter, input, arena, statsData.Pushbox, stats, allowHorizontalControl: false);
+                break;
+
             case FighterStateId.Dash:
                 StepDash(ref fighter, input, arena, statsData.Pushbox, stats);
                 break;
@@ -75,17 +82,25 @@ public static class CombatHFSM
             case FighterStateId.Move:
                 StepMove(ref fighter, input, arena, statsData.Pushbox, stats, moveset, projectilesCatalog,
                     ref projectiles, ref nextProjectileInstanceId, mode, ref nextMoveInstanceId,
-                    ref events, emitEvents, currentTick, out triggeredSuperFreeze);
+                    ref events, emitEvents, currentTick, cooldownScale, out triggeredSuperFreeze);
                 break;
 
             case FighterStateId.Idle or FighterStateId.Run or FighterStateId.JumpUp or FighterStateId.Fall:
-                StepLocomotion(ref fighter, input, arena, statsData.Pushbox, stats, moveset, mode, ref nextMoveInstanceId);
+                StepLocomotion(ref fighter, input, arena, statsData.Pushbox, stats, moveset, mode, ref nextMoveInstanceId, cooldownScale);
                 break;
 
             default:
                 CombatHFSMDefenseAndReaction.StepDefenseOrReaction(ref fighter, input, arena, statsData, stats, moveset, mode, ref nextMoveInstanceId);
                 break;
         }
+    }
+
+    public static void StepPoseOnly(ref FighterState fighter, ArenaData arena, CharacterStatsData statsData, CombatMode mode)
+    {
+        fighter.StateFrame++;
+        fighter.Velocity = new FixedVec2(FixedInt.Zero, fighter.IsGrounded ? FixedInt.Zero : fighter.Velocity.Y);
+        var idle = new InputFrame(fighter.BufferTick, 0, 0, InputButtons.None, InputButtons.None, InputButtons.None);
+        CharacterMotor.Step(ref fighter, in idle, arena, statsData.Pushbox, statsData.GetStats(mode), allowHorizontalControl: false);
     }
 
     private static void StepDash(ref FighterState fighter, in InputFrame input, ArenaData arena, in BoxDef pushbox, in CombatModeStats stats)
@@ -121,6 +136,7 @@ public static class CombatHFSM
         ref SimulationEventBuffer events,
         bool emitEvents,
         int currentTick,
+        FixedInt cooldownScale,
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
@@ -134,7 +150,7 @@ public static class CombatHFSM
 
         fighter.StateFrame++;
 
-        if (TryCancelMove(ref fighter, input, stats, moveset, move, mode, ref nextMoveInstanceId))
+        if (TryCancelMove(ref fighter, input, stats, moveset, move, mode, ref nextMoveInstanceId, cooldownScale))
             return;
 
         if (fighter.StateFrame >= move.TotalFrames)
@@ -159,10 +175,11 @@ public static class CombatHFSM
         in CombatModeStats stats,
         MovesetData moveset,
         CombatMode mode,
-        ref int nextMoveInstanceId)
+        ref int nextMoveInstanceId,
+        FixedInt cooldownScale = default)
     {
         if (input.MoveX != 0) fighter.Facing = input.MoveX;
-        if (TryStartFromNeutral(ref fighter, input, stats, moveset, mode, ref nextMoveInstanceId))
+        if (TryStartFromNeutral(ref fighter, input, stats, moveset, mode, ref nextMoveInstanceId, cooldownScale))
             return;
 
         CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: true);
@@ -178,7 +195,8 @@ public static class CombatHFSM
         in CombatModeStats stats,
         MovesetData moveset,
         CombatMode mode,
-        ref int nextMoveInstanceId)
+        ref int nextMoveInstanceId,
+        FixedInt cooldownScale = default)
     {
         const InputButtons allowed = InputButtons.Ultimate | InputButtons.Guard | InputButtons.Dash |
                                      InputButtons.Skill2 | InputButtons.Skill1 | InputButtons.Attack | InputButtons.Jump;
@@ -233,7 +251,7 @@ public static class CombatHFSM
             if (!CanAffordMove(in fighter, move, mode)) continue;
 
             fighter.Buffer.ConsumeButton(best);
-            StartMove(ref fighter, move, mode, ref nextMoveInstanceId);
+            StartMove(ref fighter, move, mode, ref nextMoveInstanceId, cooldownScale);
             return true;
         }
 
@@ -247,7 +265,8 @@ public static class CombatHFSM
         MovesetData moveset,
         MoveData currentMove,
         CombatMode mode,
-        ref int nextMoveInstanceId)
+        ref int nextMoveInstanceId,
+        FixedInt cooldownScale)
     {
         var cancel = (fighter.ContactFlags & MoveContactFlags.Hit) != 0 ? currentMove.CancelRules.OnHit
             : (fighter.ContactFlags & MoveContactFlags.Blocked) != 0 ? currentMove.CancelRules.OnBlock
@@ -277,7 +296,7 @@ public static class CombatHFSM
             if (t.TriggerInput != best || (t.UsableIn & requiredZone) == 0 || !CanAffordMove(in fighter, t, mode)) continue;
 
             fighter.Buffer.ConsumeButton(best);
-            StartMove(ref fighter, t, mode, ref nextMoveInstanceId);
+            StartMove(ref fighter, t, mode, ref nextMoveInstanceId, cooldownScale);
             return true;
         }
 
@@ -301,12 +320,17 @@ public static class CombatHFSM
         fighter.ContactFlags = MoveContactFlags.None;
     }
 
-    private static void StartMove(ref FighterState fighter, MoveData move, CombatMode mode, ref int nextMoveInstanceId)
+    private static void StartMove(ref FighterState fighter, MoveData move, CombatMode mode, ref int nextMoveInstanceId, FixedInt cooldownScale = default)
     {
         var mStats = move.GetStats(mode);
         fighter.Qi = System.Math.Max(0, fighter.Qi - mStats.QiCost);
         if (mStats.CooldownFrames > 0)
-            fighter.Cooldowns.Set(move.MoveId, mStats.CooldownFrames);
+        {
+            int cd = cooldownScale.Raw > 0
+                ? System.Math.Max(1, (FixedInt.FromInt(mStats.CooldownFrames) * cooldownScale).ToIntTruncated())
+                : mStats.CooldownFrames;
+            fighter.Cooldowns.Set(move.MoveId, cd);
+        }
 
         fighter.State = FighterStateId.Move;
         fighter.StateFrame = 0;

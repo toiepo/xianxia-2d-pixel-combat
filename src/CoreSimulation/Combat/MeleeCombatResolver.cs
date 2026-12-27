@@ -132,11 +132,16 @@ public static class MeleeCombatResolver
         CombatMode mode,
         ref SimulationEventBuffer events,
         bool emitEvents,
-        int currentTick)
+        int currentTick,
+        FixedInt p2DamageMultiplier = default,
+        FixedInt p2QiGainMultiplier = default)
     {
-        var modeStats = statsData.GetStats(mode);
-        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
-        TryApplyHit(ref p2, ref p1, arena, statsData.Pushbox, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
+        var baseStats = statsData.GetStats(mode);
+        var p2Stats = p2DamageMultiplier.Raw > 0
+            ? baseStats with { DamageMultiplier = baseStats.DamageMultiplier * p2DamageMultiplier }
+            : baseStats;
+        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, statsData.DefaultHurtbox, baseStats, p2Stats, moveset, mode, ref events, emitEvents, currentTick, default);
+        TryApplyHit(ref p2, ref p1, arena, statsData.Pushbox, statsData.DefaultHurtbox, p2Stats, baseStats, moveset, mode, ref events, emitEvents, currentTick, p2QiGainMultiplier);
     }
 
     private static bool ActiveHitboxesOverlap(
@@ -184,7 +189,8 @@ public static class MeleeCombatResolver
         CombatMode mode,
         ref SimulationEventBuffer events,
         bool emitEvents,
-        int currentTick)
+        int currentTick,
+        FixedInt attackerQiGainMultiplier = default)
     {
         if (attacker.State != FighterStateId.Move || attacker.HitstopFrames > 0)
             return;
@@ -228,7 +234,7 @@ public static class MeleeCombatResolver
                 baseDamage, moveStats.QiGain, hitstun, blockstun, hitstop, chip, guardDmg,
                 ev.Knockback, ev.Launch, move.IsUnblockable, move.IsParryable,
                 ref events, emitEvents, currentTick,
-                hitSfxId: 0, applyCornerPushback: true, arena: arena, pushbox: pushboxDef);
+                hitSfxId: 0, applyCornerPushback: true, arena: arena, pushbox: pushboxDef, qiGainMultiplier: attackerQiGainMultiplier);
 
             if (outcome == HitOutcome.Ignored)
                 continue;

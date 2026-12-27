@@ -54,7 +54,8 @@ public static class DamageAndReactionHelper
         ushort hitSfxId = 0,
         bool applyCornerPushback = false,
         ArenaData? arena = null,
-        BoxDef pushbox = default)
+        BoxDef pushbox = default,
+        FixedInt qiGainMultiplier = default)
     {
         if (defender.IsInvulnerable)
             return HitOutcome.Ignored;
@@ -149,9 +150,12 @@ public static class DamageAndReactionHelper
         var scaledDamage = FixedInt.FromInt(baseDamage) * scale * attackerStats.DamageMultiplier;
         int finalDamage = scaledDamage.ToIntTruncated();
 
+        int scaledQi = qiGainMultiplier.Raw > 0
+            ? (FixedInt.FromInt(qiGain) * qiGainMultiplier).ToIntTruncated()
+            : qiGain;
         defender.Hp = System.Math.Max(0, defender.Hp - finalDamage);
         defender.ComboCount++;
-        attacker.Qi = System.Math.Min(attacker.MaxQi, attacker.Qi + qiGain);
+        attacker.Qi = System.Math.Min(attacker.MaxQi, attacker.Qi + scaledQi);
 
         attacker.HitstopFrames = hitstopFrames;
         defender.HitstopFrames = hitstopFrames;

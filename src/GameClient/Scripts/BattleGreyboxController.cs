@@ -1,5 +1,6 @@
 using CoreSimulation.Data;
 using CoreSimulation.Data.Models;
+using CoreSimulation.Events;
 using CoreSimulation.Simulation;
 using GameClient.Animation;
 using GameClient.Audio;
@@ -19,12 +20,25 @@ public partial class BattleGreyboxController : Node2D
 {
     private const double FixedDt = 1.0 / 60.0;
 
+    private enum QuickTestMode : byte
+    {
+        PvPLocal = 0,
+        AiEasy = 1,
+        AiNormal = 2,
+        AiHard = 3,
+        BossPvE = 4,
+        TrainingGuard = 5
+    }
+
     private BattleSimulation? _sim;
     private GameStateSnapshot _savedSnapshot;
     private bool _hasSavedSnapshot;
     private readonly StringIdRegistry _registry = new();
     private AnimManifest? _animManifest;
     private Texture2D? _charSheet;
+    private AiProfileCatalogData _aiProfiles = AiProfileCatalogData.Empty;
+    private BossConfigData? _bossConfig;
+    private QuickTestMode _testMode = QuickTestMode.PvPLocal;
 
     private InputRouterNode _inputRouter = null!;
     private CloudPavilionStage _stage = null!;
@@ -90,6 +104,7 @@ public partial class BattleGreyboxController : Node2D
             case Key.F1: _debugRenderer.ToggleOverlay(); break;
             case Key.F2: _inputRouter.P2IsDummy = !_inputRouter.P2IsDummy; break;
             case Key.F3: _vfxQuality.ToggleQuality(); break;
+            case Key.F4: CycleTestMode(); break;
             case Key.F5: TryHotReload(); break;
             case Key.F6 when _sim is not null:
                 _savedSnapshot = _sim.SaveSnapshot();
@@ -99,11 +114,13 @@ public partial class BattleGreyboxController : Node2D
             case Key.F7 when _sim is not null && _hasSavedSnapshot:
                 _sim.LoadSnapshot(in _savedSnapshot);
                 ResetPresentationState();
+                SyncBossPalette();
                 _lastReloadMsg = $"Snapshot loaded (tick {_sim.Tick})";
                 break;
             case Key.R when _sim is not null:
                 _sim.Reset();
                 ResetPresentationState();
+                SyncBossPalette();
                 _cutscene.StartPreMatchIntro();
                 _lastReloadMsg = "Match reset";
                 break;
@@ -125,7 +142,16 @@ public partial class BattleGreyboxController : Node2D
                 int nextTick = _sim.Tick + 1;
                 var p1 = _inputRouter.SampleP1(nextTick);
                 var p2 = _inputRouter.SampleP2(nextTick);
-                _sim.Step(in p1, in p2, emitEvents: true);
+                _sim.StepWithAi(in p1, in p2, emitEvents: true);
+
+                for (int ei = 0; ei < _sim.Events.Count; ei++)
+                {
+                    if (_sim.Events.Items[ei].Type == SimulationEventType.BossPhaseChanged)
+                    {
+                        SyncBossPalette();
+                        _lastReloadMsg = "BOSS PHASE 2!";
+                    }
+                }
 
                 _fxManager.ConsumeEvents(in _sim.Events, _registry, _p1Sprite, _p2Sprite, _camera);
                 _audio.ConsumeEvents(in _sim.Events, _registry);
@@ -166,6 +192,8 @@ public partial class BattleGreyboxController : Node2D
         var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPath(), _registry);
         var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPath(), _registry);
         var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPath(), _registry);
+        var aiRes = AiAndBossJsonLoader.LoadAiProfilesFromFile(GetAiProfilesPath(), _registry);
+        var bossRes = AiAndBossJsonLoader.LoadBossConfigFromFile(GetBossConfigPath(), _registry);
 
         if (!arena.Success || !stats.Success || !moves.Success || !projs.Success)
         {
@@ -174,7 +202,11 @@ public partial class BattleGreyboxController : Node2D
             return;
         }
 
+        if (aiRes.Success && aiRes.Value is not null) _aiProfiles = aiRes.Value;
+        if (bossRes.Success && bossRes.Value is not null) _bossConfig = bossRes.Value;
+
         _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, projs.Value!);
+        ApplyTestMode(_testMode, showIntro: false);
         _stage.SetArena(arena.Value!);
         _debugRenderer.SetSimulation(_sim);
         ReloadAnimationAssets(moves.Value!);
@@ -186,6 +218,8 @@ public partial class BattleGreyboxController : Node2D
         var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPath(), _registry);
         var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPath(), _registry);
         var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPath(), _registry);
+        var aiRes = AiAndBossJsonLoader.LoadAiProfilesFromFile(GetAiProfilesPath(), _registry);
+        var bossRes = AiAndBossJsonLoader.LoadBossConfigFromFile(GetBossConfigPath(), _registry);
 
         if (!arena.Success || !stats.Success || !moves.Success || !projs.Success)
         {
@@ -194,12 +228,50 @@ public partial class BattleGreyboxController : Node2D
             return;
         }
 
+        if (aiRes.Success && aiRes.Value is not null) _aiProfiles = aiRes.Value;
+        if (bossRes.Success && bossRes.Value is not null) _bossConfig = bossRes.Value;
+
         if (_sim is null) _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, projs.Value!);
-        else _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, projs.Value!);
+        else _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, projs.Value!, _aiProfiles, _bossConfig);
 
         _stage.SetArena(arena.Value!);
         string animErr = ReloadAnimationAssets(moves.Value!);
+        SyncBossPalette();
         _lastReloadMsg = string.IsNullOrEmpty(animErr) ? $"Hot-Reload OK (tick {_sim.Tick})" : $"Data OK, Anim ERR: {animErr}";
+    }
+
+    private void CycleTestMode()
+    {
+        if (_sim is null) return;
+        _testMode = (QuickTestMode)(((int)_testMode + 1) % 6);
+        ApplyTestMode(_testMode, showIntro: false);
+        ResetPresentationState();
+        _lastReloadMsg = $"Mode: {_testMode}";
+    }
+
+    private void ApplyTestMode(QuickTestMode mode, bool showIntro)
+    {
+        if (_sim is null) return;
+        ushort p2Ai = 0;
+        if (mode == QuickTestMode.AiEasy) _registry.TryGetId("easy", out p2Ai);
+        else if (mode == QuickTestMode.AiNormal) _registry.TryGetId("normal", out p2Ai);
+        else if (mode == QuickTestMode.AiHard) _registry.TryGetId("hard", out p2Ai);
+        var battleMode = mode == QuickTestMode.BossPvE ? BattleMode.PvEBoss
+            : mode == QuickTestMode.TrainingGuard ? BattleMode.Training
+            : BattleMode.PvPLocal;
+        var dummyMode = mode == QuickTestMode.TrainingGuard ? DummyMode.GuardAll : DummyMode.Stand;
+        _sim.ConfigureMatch(battleMode, _aiProfiles, _bossConfig, p1AiProfileId: 0, p2AiProfileId: p2Ai,
+            trainingDummyMode: dummyMode, enableRoundIntro: showIntro);
+        SyncBossPalette();
+    }
+
+    private void SyncBossPalette()
+    {
+        if (_sim is null) return;
+        if (_sim.Match.BattleMode == BattleMode.PvEBoss && _bossConfig is not null)
+            _p2Sprite.ApplyPaletteOverride(_sim.Match.BossPhase >= 2 ? _bossConfig.Phase2Palette : _bossConfig.Phase1Palette);
+        else
+            _p2Sprite.RestoreDefaultP2Palette();
     }
 
     private string ReloadAnimationAssets(MovesetData moveset)
@@ -265,9 +337,12 @@ public partial class BattleGreyboxController : Node2D
             _timerLabel.Text = ((_sim.RoundTimerFrames + 59) / 60).ToString();
         }
         string q = _vfxQuality.IsHighQuality ? "HIGH" : "LOW";
-        string d = _inputRouter.P2IsDummy ? "ON" : "OFF";
         string dbg = _debugRenderer.OverlayEnabled ? "ON" : "OFF";
-        _statusLabel.Text = $"F1 Dbg:{dbg} | F2 Dummy:{d} | F3 VFX:{q} | F5 Reload | F6/F7 Snap | R Reset — {_lastReloadMsg}";
+        string matchInfo = _sim is not null
+            ? $"R{_sim.Match.RoundNumber}[{_sim.Match.P1RoundsWon}-{_sim.Match.P2RoundsWon}] {_sim.Match.Phase}" +
+              (_sim.Match.BattleMode == BattleMode.PvEBoss ? $" BossP{_sim.Match.BossPhase}" : "")
+            : "";
+        _statusLabel.Text = $"F1 Dbg:{dbg} | F3:{q} | F4:{_testMode} | {matchInfo} | F5/R — {_lastReloadMsg}";
     }
 
     private string ResolveAssetsRoot() => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
@@ -275,4 +350,6 @@ public partial class BattleGreyboxController : Node2D
     private string GetStatsPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "stats.json");
     private string GetMovesetPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "moveset.json");
     private string GetProjectilesPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "projectiles.json");
+    private string GetAiProfilesPath() => Path.Combine(_assetsRoot, "Data", "ai_profiles.json");
+    private string GetBossConfigPath() => Path.Combine(_assetsRoot, "Characters", "boss_sword_demon_01", "boss_config.json");
 }

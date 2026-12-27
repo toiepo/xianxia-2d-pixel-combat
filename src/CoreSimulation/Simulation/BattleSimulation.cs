@@ -1,3 +1,4 @@
+using CoreSimulation.AI;
 using CoreSimulation.Combat;
 using CoreSimulation.Data;
 using CoreSimulation.Data.Models;
@@ -59,8 +60,19 @@ public sealed class BattleSimulation
     public CharacterStatsData Stats { get; private set; }
     public MovesetData Moveset { get; private set; }
     public ProjectileCatalogData ProjectileCatalog { get; private set; }
+    public AiProfileCatalogData AiProfiles { get; private set; } = AiProfileCatalogData.Empty;
+    public BossConfigData? BossConfig { get; private set; }
     public StringIdRegistry Registry { get; }
-    public CombatMode Mode { get; }
+    public CombatMode Mode { get; private set; }
+
+    public MatchState Match;
+    public AiControllerState AiP1;
+    public AiControllerState AiP2;
+    public bool P1AiEnabled { get; set; }
+    public bool P2AiEnabled { get; set; }
+    public ushort P1AiProfileId { get; set; }
+    public ushort P2AiProfileId { get; set; }
+    public DummyMode TrainingDummyMode { get; set; } = DummyMode.Stand;
 
     public FighterState P1;
     public FighterState P2;
@@ -68,10 +80,12 @@ public sealed class BattleSimulation
     public SimulationEventBuffer Events;
 
     public int Tick { get; private set; }
-    public int SuperFreezeFrames { get; private set; }
-    public int RoundTimerFrames { get; private set; }
+    public int SuperFreezeFrames { get => _superFreezeFrames; private set => _superFreezeFrames = value; }
+    public int RoundTimerFrames { get => _roundTimerFrames; private set => _roundTimerFrames = value; }
     public uint RngState { get; private set; }
 
+    private int _superFreezeFrames;
+    private int _roundTimerFrames;
     private int _nextMoveInstanceId = 1;
     private int _nextProjectileInstanceId = 1;
     private readonly uint _initialRngSeed;
@@ -92,6 +106,28 @@ public sealed class BattleSimulation
         Registry = registry;
         Mode = mode;
         _initialRngSeed = rngSeed == 0 ? DefaultRngSeed : rngSeed;
+        MatchFlowController.InitializeMatch(ref Match, mode == CombatMode.Pve ? BattleMode.PvEBoss : BattleMode.PvPLocal, enableRoundIntro: false);
+        Reset();
+    }
+
+    public void ConfigureMatch(
+        BattleMode battleMode,
+        AiProfileCatalogData? aiProfiles = null,
+        BossConfigData? bossConfig = null,
+        ushort p1AiProfileId = 0,
+        ushort p2AiProfileId = 0,
+        DummyMode trainingDummyMode = DummyMode.Stand,
+        bool enableRoundIntro = false)
+    {
+        Mode = battleMode == BattleMode.PvPLocal ? CombatMode.Pvp : CombatMode.Pve;
+        if (aiProfiles is not null) AiProfiles = aiProfiles;
+        if (bossConfig is not null) BossConfig = bossConfig;
+        P1AiEnabled = p1AiProfileId != 0;
+        P1AiProfileId = p1AiProfileId;
+        P2AiProfileId = p2AiProfileId;
+        P2AiEnabled = battleMode == BattleMode.PvEBoss || battleMode == BattleMode.Training || p2AiProfileId != 0;
+        TrainingDummyMode = battleMode == BattleMode.Training ? trainingDummyMode : DummyMode.AiControlled;
+        MatchFlowController.InitializeMatch(ref Match, battleMode, enableRoundIntro);
         Reset();
     }
 
@@ -105,13 +141,16 @@ public sealed class BattleSimulation
         _nextProjectileInstanceId = 1;
         Projectiles.Clear();
         Events.Clear();
+        AiP1 = default;
+        AiP2 = default;
+        MatchFlowController.InitializeMatch(ref Match, Match.BattleMode, Match.EnableRoundIntro);
 
         var modeStats = Stats.GetStats(Mode);
-        P1 = CreateFighter(0, Arena.SpawnP1, modeStats);
-        P2 = CreateFighter(1, Arena.SpawnP2, modeStats);
+        int bossMaxHp = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null ? BossConfig.MaxHp : 0;
+        MatchFlowController.ResetFighterForRound(ref P1, 0, Arena.SpawnP1, in modeStats, 0, 0);
+        MatchFlowController.ResetFighterForRound(ref P2, 1, Arena.SpawnP2, in modeStats, bossMaxHp, 0);
     }
 
-    /// <summary>Deterministic xorshift32 PRNG included in GameStateSnapshot.</summary>
     public uint NextRng()
     {
         uint x = RngState;
@@ -122,13 +161,50 @@ public sealed class BattleSimulation
         return RngState;
     }
 
+    public void StepWithAi(in InputFrame humanP1, in InputFrame humanP2, bool emitEvents = true)
+    {
+        int nextTick = Tick + 1;
+        InputFrame p1 = humanP1;
+        InputFrame p2 = humanP2;
+
+        if (Match.Phase == MatchPhase.Fighting)
+        {
+            if (P1AiEnabled && AiProfiles.TryGet(P1AiProfileId, out var p1Prof))
+            {
+                uint rng = RngState;
+                p1 = DeterministicAiController.GenerateInput(ref AiP1, in P1, in P2, in Projectiles,
+                    Arena, Moveset, ProjectileCatalog, p1Prof, DummyMode.AiControlled, ref rng, nextTick);
+                RngState = rng;
+            }
+            if (P2AiEnabled)
+            {
+                ushort activeProfId = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null
+                    ? (Match.BossPhase >= 2 ? BossConfig.Phase2AiProfileId : BossConfig.Phase1AiProfileId)
+                    : P2AiProfileId;
+                AiProfiles.TryGet(activeProfId, out var p2Prof);
+                var dm = Match.BattleMode == BattleMode.Training ? TrainingDummyMode : DummyMode.AiControlled;
+                uint rng = RngState;
+                p2 = DeterministicAiController.GenerateInput(ref AiP2, in P2, in P1, in Projectiles,
+                    Arena, Moveset, ProjectileCatalog, p2Prof, dm, ref rng, nextTick);
+                RngState = rng;
+            }
+        }
+        else
+        {
+            var idle = new InputFrame(nextTick, 0, 0, InputButtons.None, InputButtons.None, InputButtons.None);
+            p1 = idle;
+            p2 = idle;
+        }
+
+        Step(in p1, in p2, emitEvents);
+    }
+
     public void Step(in InputFrame p1Input, in InputFrame p2Input, bool emitEvents = true)
     {
         Events.Clear();
         Tick++;
 
         // Super Freeze halts both fighters, projectiles, cooldowns, and round timer.
-        // Inputs are still buffered without advancing BufferTick.
         if (SuperFreezeFrames > 0)
         {
             P1.Buffer.Push(new InputFrame(P1.BufferTick, p1Input.MoveX, p1Input.MoveY, p1Input.Pressed, p1Input.Held, p1Input.Released));
@@ -137,13 +213,37 @@ public sealed class BattleSimulation
             return;
         }
 
-        if (RoundTimerFrames > 0)
+        bool shouldStepCombat = MatchFlowController.TryStepPhaseGate(
+            ref Match, ref P1, ref P2, ref Projectiles, ref _roundTimerFrames, ref _superFreezeFrames,
+            Arena, Stats, Mode, BossConfig, ref Events, emitEvents, Tick, out bool roundResetTriggered);
+        if (roundResetTriggered)
+        {
+            AiP1 = default;
+            AiP2 = default;
+            return;
+        }
+        if (!shouldStepCombat)
+        {
+            if (Match.Phase is MatchPhase.RoundEnd or MatchPhase.MatchEnd)
+            {
+                CombatHFSM.StepPoseOnly(ref P1, Arena, Stats, Mode);
+                CombatHFSM.StepPoseOnly(ref P2, Arena, Stats, Mode);
+            }
+            return;
+        }
+
+        if (Match.Phase == MatchPhase.Fighting && Match.BattleMode != BattleMode.Training && RoundTimerFrames > 0)
             RoundTimerFrames--;
+
+        bool isBossActive = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null;
+        FixedInt p2DmgMult = isBossActive && Match.BossPhase >= 2 ? BossConfig!.Phase2DamageMultiplier : FixedInt.One;
+        FixedInt p2QiMult = isBossActive ? BossConfig!.QiGainMultiplier : FixedInt.One;
+        FixedInt p2CdScale = isBossActive && Match.BossPhase >= 2 ? BossConfig!.Phase2CooldownScale : FixedInt.One;
 
         CombatHFSM.Step(ref P1, p1Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
             ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf1);
         CombatHFSM.Step(ref P2, p2Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
-            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf2);
+            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf2, p2CdScale);
 
         int maxSf = System.Math.Max(sf1, sf2);
         if (maxSf > 0)
@@ -155,9 +255,12 @@ public sealed class BattleSimulation
         // Melee Clash MUST run BEFORE Melee Hitbox vs Hurtbox damage resolution.
         var clash = MeleeCombatResolver.ResolveMeleeClash(ref P1, ref P2, Moveset, ref Events, emitEvents, Tick);
         if (clash != ClashResult.BothClashed)
-            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Arena, Stats, Moveset, Mode, ref Events, emitEvents, Tick);
+            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Arena, Stats, Moveset, Mode, ref Events, emitEvents, Tick, p2DmgMult, p2QiMult);
 
-        ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode, ref Events, emitEvents, Tick);
+        ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode, ref Events, emitEvents, Tick, p2DmgMult);
+
+        MatchFlowController.CheckBossPhaseTransition(ref Match, ref P1, ref P2, ref _superFreezeFrames, Arena, Stats.Pushbox, BossConfig, ref Events, emitEvents, Tick);
+        MatchFlowController.CheckCombatEndOrTraining(ref Match, ref P1, ref P2, RoundTimerFrames, ref Events, emitEvents, Tick);
     }
 
     public GameStateSnapshot SaveSnapshot() => new()
@@ -168,6 +271,9 @@ public sealed class BattleSimulation
         RngState = RngState,
         MoveInstanceCounter = _nextMoveInstanceId,
         ProjectileInstanceCounter = _nextProjectileInstanceId,
+        Match = Match,
+        AiP1 = AiP1,
+        AiP2 = AiP2,
         P1 = P1,
         P2 = P2,
         Projectiles = Projectiles
@@ -181,6 +287,9 @@ public sealed class BattleSimulation
         RngState = snapshot.RngState;
         _nextMoveInstanceId = snapshot.MoveInstanceCounter;
         _nextProjectileInstanceId = snapshot.ProjectileInstanceCounter;
+        Match = snapshot.Match;
+        AiP1 = snapshot.AiP1;
+        AiP2 = snapshot.AiP2;
         P1 = snapshot.P1;
         P2 = snapshot.P2;
         Projectiles = snapshot.Projectiles;
@@ -193,17 +302,28 @@ public sealed class BattleSimulation
         return StateHasher.Compute(in snapshot);
     }
 
-    public void HotReload(ArenaData arena, CharacterStatsData stats, MovesetData moveset, ProjectileCatalogData? projectileCatalog = null)
+    public void HotReload(
+        ArenaData arena,
+        CharacterStatsData stats,
+        MovesetData moveset,
+        ProjectileCatalogData? projectileCatalog = null,
+        AiProfileCatalogData? aiProfiles = null,
+        BossConfigData? bossConfig = null)
     {
         Arena = arena;
         Stats = stats;
         Moveset = moveset;
         if (projectileCatalog is not null)
             ProjectileCatalog = projectileCatalog;
+        if (aiProfiles is not null)
+            AiProfiles = aiProfiles;
+        if (bossConfig is not null)
+            BossConfig = bossConfig;
 
         var ms = stats.GetStats(Mode);
-        ApplyReloadLimits(ref P1, ms);
-        ApplyReloadLimits(ref P2, ms);
+        ApplyReloadLimits(ref P1, ms, 0);
+        int bossMaxHp = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null ? BossConfig.MaxHp : 0;
+        ApplyReloadLimits(ref P2, ms, bossMaxHp);
     }
 
     public FighterDebugView GetFighterDebugView(int index)
@@ -251,21 +371,15 @@ public sealed class BattleSimulation
         return list.ToArray();
     }
 
-    private static void ApplyReloadLimits(ref FighterState f, in CombatModeStats ms)
+    private static void ApplyReloadLimits(ref FighterState f, in CombatModeStats ms, int maxHpOverride)
     {
-        f.MaxHp = ms.MaxHp;
+        int maxHp = maxHpOverride > 0 ? maxHpOverride : ms.MaxHp;
+        f.MaxHp = maxHp;
         f.MaxQi = ms.MaxQi;
         f.MaxGuard = ms.GuardMax;
-        if (f.Hp > ms.MaxHp) f.Hp = ms.MaxHp;
+        if (f.Hp > maxHp) f.Hp = maxHp;
         if (f.Qi > ms.MaxQi) f.Qi = ms.MaxQi;
         var maxG = FixedInt.FromInt(ms.GuardMax);
         if (f.GuardHp > maxG) f.GuardHp = maxG;
     }
-
-    private static FighterState CreateFighter(int index, in SpawnPoint spawn, in CombatModeStats ms) => new()
-    {
-        PlayerIndex = index, Position = spawn.Position, Velocity = FixedVec2.Zero, Facing = spawn.Facing,
-        IsGrounded = true, Hp = ms.MaxHp, MaxHp = ms.MaxHp, Qi = 0, MaxQi = ms.MaxQi,
-        GuardHp = FixedInt.FromInt(ms.GuardMax), MaxGuard = ms.GuardMax, State = FighterStateId.Idle
-    };
 }

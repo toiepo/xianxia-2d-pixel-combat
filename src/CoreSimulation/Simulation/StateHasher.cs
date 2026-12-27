@@ -1,3 +1,4 @@
+using CoreSimulation.AI;
 using CoreSimulation.Combat;
 using CoreSimulation.Input;
 
@@ -22,6 +23,10 @@ public static class StateHasher
         HashInt(ref h, s.MoveInstanceCounter);
         HashInt(ref h, s.ProjectileInstanceCounter);
 
+        HashMatch(ref h, in s.Match);
+        HashAi(ref h, in s.AiP1);
+        HashAi(ref h, in s.AiP2);
+
         HashFighter(ref h, in s.P1);
         HashFighter(ref h, in s.P2);
 
@@ -29,6 +34,41 @@ public static class StateHasher
             HashProjectile(ref h, in s.Projectiles.Items[i]);
 
         return h;
+    }
+
+    private static void HashMatch(ref ulong h, in MatchState m)
+    {
+        HashByte(ref h, (byte)m.BattleMode);
+        HashByte(ref h, (byte)m.Phase);
+        HashInt(ref h, m.RoundNumber);
+        HashInt(ref h, m.P1RoundsWon);
+        HashInt(ref h, m.P2RoundsWon);
+        HashInt(ref h, m.PhaseTimer);
+        HashInt(ref h, m.KoSlowMoCounter);
+        HashInt(ref h, m.LastRoundWinner);
+        HashInt(ref h, m.MatchWinner);
+        HashInt(ref h, m.BossPhase);
+        HashBool(ref h, m.BossPhase2Triggered);
+        HashInt(ref h, m.TrainingIdleTicksP1);
+        HashInt(ref h, m.TrainingIdleTicksP2);
+        HashBool(ref h, m.EnableRoundIntro);
+    }
+
+    private static void HashAi(ref ulong h, in AiControllerState a)
+    {
+        HashInt(ref h, a.ReactionTimer);
+        HashInt(ref h, a.DecisionTimer);
+        HashInt(ref h, a.ActionHoldFrames);
+        HashByte(ref h, (byte)a.DesiredMoveX);
+        HashByte(ref h, (byte)a.DesiredMoveY);
+        HashUShort(ref h, (ushort)a.DesiredHeldButtons);
+        HashUShort(ref h, (ushort)a.PreviousButtons);
+        HashInt(ref h, a.LastObservedOppMoveInstanceId);
+        HashInt(ref h, a.PendingThreatTimer);
+        HashBool(ref h, a.PendingGuard);
+        HashBool(ref h, a.PendingParry);
+        HashBool(ref h, a.PendingJumpEvade);
+        HashBool(ref h, a.HasBeenHitOnce);
     }
 
     private static void HashFighter(ref ulong h, in FighterState f)

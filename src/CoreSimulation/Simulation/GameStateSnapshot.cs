@@ -1,3 +1,4 @@
+using CoreSimulation.AI;
 using CoreSimulation.Combat;
 
 namespace CoreSimulation.Simulation;
@@ -14,6 +15,9 @@ public struct GameStateSnapshot
     public uint RngState;
     public int MoveInstanceCounter;
     public int ProjectileInstanceCounter;
+    public MatchState Match;
+    public AiControllerState AiP1;
+    public AiControllerState AiP2;
     public FighterState P1;
     public FighterState P2;
     public ProjectilePool Projectiles;

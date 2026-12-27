@@ -73,9 +73,13 @@ public static class ProjectileSystem
         CombatMode mode,
         ref SimulationEventBuffer events,
         bool emitEvents,
-        int currentTick)
+        int currentTick,
+        FixedInt p2DamageMultiplier = default)
     {
-        var modeStats = statsData.GetStats(mode);
+        var baseStats = statsData.GetStats(mode);
+        var p2AttackerStats = p2DamageMultiplier.Raw > 0
+            ? baseStats with { DamageMultiplier = baseStats.DamageMultiplier * p2DamageMultiplier }
+            : baseStats;
 
         // 1. Advance age, hit cooldowns, motion, and active lifetime.
         for (int i = 0; i < ProjectilePool.Capacity; i++)
@@ -143,11 +147,12 @@ public static class ProjectileSystem
                 if (projBox.Overlaps(hurtBox))
                 {
                     var pStats = def.GetStats(mode);
+                    var atkStats = proj.OwnerIndex == 1 ? p2AttackerStats : baseStats;
                     var outcome = DamageAndReactionHelper.ApplyHit(
                         ref owner,
                         ref target,
-                        modeStats,
-                        modeStats,
+                        atkStats,
+                        baseStats,
                         proj.Facing,
                         pStats.Damage,
                         qiGain: 0,

@@ -50,6 +50,22 @@ public partial class CharacterSpriteView : Node2D
         _material.SetShaderParameter("fallback_tint_strength", isP2 ? 0.38f : 0.0f);
     }
 
+    public void ApplyPaletteOverride(CoreSimulation.Data.Models.PaletteTintData palette)
+    {
+        _material.SetShaderParameter("enable_palette_swap", false);
+        _material.SetShaderParameter("fallback_tint", new Color(palette.R / 255f, palette.G / 255f, palette.B / 255f));
+        _material.SetShaderParameter("fallback_tint_strength", palette.StrengthPermille / 1000f);
+        _material.SetShaderParameter("rim_color", new Color(palette.RimR / 255f, palette.RimG / 255f, palette.RimB / 255f));
+    }
+
+    public void RestoreDefaultP2Palette()
+    {
+        _material.SetShaderParameter("enable_palette_swap", true);
+        _material.SetShaderParameter("rim_color", new Color(1.0f, 0.5f, 0.45f));
+        _material.SetShaderParameter("fallback_tint", new Color(1.0f, 0.72f, 0.72f));
+        _material.SetShaderParameter("fallback_tint_strength", 0.38f);
+    }
+
     public void TriggerHitFlash() => _flashTimer = FlashDuration;
 
     public void ResetEffects()
