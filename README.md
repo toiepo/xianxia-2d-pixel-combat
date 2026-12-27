@@ -13,7 +13,7 @@ Game hành động đối kháng 2D Hi-bit Pixel chủ đề Tiên hiệp / Huy�
 ```text
 xianxia-2d-pixel-combat/
 ├── docs/
-│   └── plan.md                         # Kế hoạch dự án & đặc tả kỹ thuật (v2)
+│   └── plan.md                         # Kế hoạch dự án & đặc tả kỹ thuật (v3)
 ├── plans/
 │   └── reports/                        # Báo cáo & ghi chú kỹ thuật
 ├── src/
