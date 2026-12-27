@@ -11,7 +11,9 @@ public enum VfxKind : byte
     BlockRipple = 4,
     ParryFlash = 5,
     ClashSpark = 6,
-    GuardBreakBurst = 7
+    GuardBreakBurst = 7,
+    SlashHorizontal = 8,
+    SlashVerticalDown = 9
 }
 
 /// <summary>
@@ -73,6 +75,32 @@ public partial class VfxEffectNode : Node2D
                 float end = _facing >= 0 ? 1.0f : Mathf.Pi + 1.0f;
                 DrawArc(Vector2.Zero, 14f + t * 8f, start, end, 12, c, 3.5f * (1f - t * 0.5f));
                 DrawArc(Vector2.Zero, 10f + t * 6f, start, end, 10, new Color(1.6f, 1.8f, 2.0f, alpha), 1.5f);
+                break;
+
+            case VfxKind.SlashHorizontal:
+                // Crisp wide horizontal blade smear sweeping left-to-right (or mirrored).
+                float halfW = 18f + t * 10f;
+                float yBend = 3.5f * (1f - t * 0.4f);
+                var pLeft = new Vector2(-_facing * halfW * 0.55f, yBend);
+                var pMid = new Vector2(_facing * halfW * 0.15f, -yBend * 0.5f);
+                var pRight = new Vector2(_facing * halfW, 0f);
+                DrawLine(pLeft, pMid, c, 3.5f * (1f - t * 0.55f));
+                DrawLine(pMid, pRight, c, 4.5f * (1f - t * 0.55f));
+                DrawLine(pLeft + new Vector2(0f, -1f), pRight, new Color(1.8f, 2.1f, 2.4f, alpha), 1.8f);
+                break;
+
+            case VfxKind.SlashVerticalDown:
+                // Heavy overhead-to-ground vertical cleave + ground impact shock.
+                float vStart = _facing >= 0 ? -1.75f : -1.39f;
+                float vEnd = _facing >= 0 ? 0.85f : 2.29f;
+                var arcCenter = new Vector2(-_facing * 4f, 6f);
+                float vr = 22f + t * 7f;
+                DrawArc(arcCenter, vr, vStart, vEnd, 14, c, 5.5f * (1f - t * 0.5f));
+                DrawArc(arcCenter, vr - 3f, vStart, vEnd, 12, new Color(2.2f, 2.0f, 1.3f, alpha), 2.2f);
+                // Ground impact slash flash near bottom of arc
+                var groundPt = new Vector2(_facing * 12f, 16f);
+                DrawLine(groundPt + new Vector2(-12f - t * 10f, 0f), groundPt + new Vector2(12f + t * 10f, 0f),
+                    new Color(2.2f, 1.85f, 0.8f, alpha), 2.5f * (1f - t * 0.5f));
                 break;
 
             case VfxKind.QiBurst:

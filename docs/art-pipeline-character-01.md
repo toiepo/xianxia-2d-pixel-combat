@@ -23,8 +23,8 @@ Không nên vẽ dải ngang quá dẹt (`1×12`, `1×16`) vì AI dễ làm méo
 | `fall.png` | 2×3 | 6 | Có | `[4, 4, 4, 4, 4, 4]` (24) | Rơi xuống (áo tốc ngược) |
 | `dash.png` | 2×3 | 6 | Không | `[2, 2, 2, 2, 2, 2]` (**12**) | Lướt thấp, dồn trọng tâm về trước (khớp `dash_duration_frames`) |
 | `atk_1.png` | 2×4 | 8 | Không | `[3, 2, 1, 2, 2, 3, 3, 3]` (**19**) | Frame 2–4 khớp cửa sổ Hitbox active (`5..9`) |
-| `atk_2.png` | 2×4 | 8 | Không | `[3, 3, 2, 1, 2, 3, 4, 4]` (**22**) | Chém ngược từ dưới lên / xoay cổ tay |
-| `atk_3.png` | 2×5 | 10 | Không | `[3, 3, 2, 2, 2, 2, 3, 3, 4, 4]` (**28**) | Đòn kết combo xoay người chém mạnh |
+| `atk_2.png` | 2×4 | 8 | Không | `[3, 3, 2, 1, 2, 3, 4, 4]` (**22**) | Chém ngang phản thủ / quét ngang rộng về phía trước |
+| `atk_3.png` | 2×5 | 10 | Không | `[3, 3, 2, 2, 2, 2, 3, 3, 4, 4]` (**28**) | Đòn kết combo giơ kiếm cao bổ dọc mạnh từ trên xuống |
 | `air_atk_1.png` | 2×4 (bỏ ô cuối) | 7 | Không | `[2, 2, 1, 2, 2, 3, 4]` (**16**) | Vung kiếm chéo trên không, khung 2–4 là active (`4..8`) |
 | `skill_1.png` | 2×5 | 10 | Không | `[3, 3, 2, 2, 2, 2, 3, 3, 3, 3]` (**26**) | Frame 4 (tick `10`) vung kiếm phóng kiếm khí |
 | `skill_2.png` | 2×5 | 10 | Không | `[2, 2, 2, 2, 3, 3, 3, 3, 4, 4]` (**28**) | Frame 2 (tick `4`) bắt đầu lướt đâm xuyên (`5..14`) |
