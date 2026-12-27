@@ -168,14 +168,17 @@ public partial class FXManager : Node2D
         switch (vfxName)
         {
             case "slash_arc_01":
-                _vfxPool.Acquire().Play(VfxKind.SlashHorizontal, pos, facing, 0.16f, new Color(0.7f, 1.8f, 2.5f));
+                _vfxPool.Acquire().Play(VfxKind.SlashHorizontal, pos, facing, 0.15f, new Color(0.65f, 1.75f, 2.35f));
                 break;
             case "slash_arc_02":
-                _vfxPool.Acquire().Play(VfxKind.SlashHorizontal, pos, facing, 0.18f, new Color(1.0f, 2.0f, 2.6f));
+                _vfxPool.Acquire().Play(VfxKind.SlashHorizontal, pos, facing, 0.17f, new Color(0.95f, 2.05f, 2.55f));
                 break;
             case "slash_vertical_down_03":
             case "slash_arc_03":
-                _vfxPool.Acquire().Play(VfxKind.SlashVerticalDown, pos, facing, 0.24f, new Color(2.1f, 1.7f, 0.7f));
+                _vfxPool.Acquire().Play(VfxKind.SlashVerticalDown, pos, facing, 0.28f, new Color(1.95f, 1.85f, 0.85f));
+                break;
+            case "slash_air_01":
+                _vfxPool.Acquire().Play(VfxKind.SlashDiagonalAir, pos, facing, 0.16f, new Color(0.75f, 1.9f, 2.5f));
                 break;
             case "qi_burst_01":
                 _vfxPool.Acquire().Play(VfxKind.QiBurst, pos, facing, 0.28f, new Color(0.6f, 1.7f, 2.4f));

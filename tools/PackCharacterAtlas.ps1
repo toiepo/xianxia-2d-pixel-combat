@@ -140,10 +140,10 @@ $specs = @(
     @{ Name = "jump_up";         File = "jump_up.png";         Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(4,4,4,4,4,4) }
     @{ Name = "fall";            File = "fall.png";            Cols = 3; Rows = 2; Frames = 6;  Loop = $true;  Ticks = @(4,4,4,4,4,4) }
     @{ Name = "dash";            File = "dash.png";            Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(2,2,2,2,2,2) }
-    @{ Name = "atk_1";           File = "atk_1.png";           Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(2,2,1,1,3,3,4,3) }
+    @{ Name = "atk_1";           File = "atk_1.png";           Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(2,1,1,1,3,3,4,4) }
     @{ Name = "atk_2";           File = "atk_2.png";           Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(3,3,2,1,2,3,4,4) }
     @{ Name = "atk_3";           File = "atk_3.png";           Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(3,3,2,2,2,2,3,3,4,4); RefFrame = 9 }
-    @{ Name = "air_atk_1";       File = "air_atk_1.png";       Cols = 4; Rows = 2; Frames = 7;  Loop = $false; Ticks = @(2,2,1,2,2,3,4) }
+    @{ Name = "air_atk_1";       File = "air_atk_1.png";       Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(2,2,1,2,2,2,2,3) }
     @{ Name = "skill_1";         File = "skill_1.png";         Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(3,3,2,2,2,2,3,3,3,3) }
     @{ Name = "skill_2";         File = "skill_2.png";         Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(2,2,2,2,3,3,3,3,4,4); RefFrame = 9 }
     @{ Name = "ult_freeze_pose"; File = "ult_freeze_pose.png"; Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(4,4,4,4,4,4) }

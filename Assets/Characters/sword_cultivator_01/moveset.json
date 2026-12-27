@@ -19,7 +19,7 @@
       "pvp": { "qi_cost": 0, "cooldown_frames": 0, "damage": 50, "qi_gain": 8, "hitstun_frames": 12, "blockstun_frames": 7, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 10 },
       "timeline_events": [
         { "type": "sfx", "frame": 3, "sfx_id": "sword_swing_light" },
-        { "type": "vfx", "frame": 5, "vfx_id": "slash_arc_01", "offset_x": 1.5, "offset_y": 1.7 },
+        { "type": "vfx", "frame": 5, "vfx_id": "slash_arc_01", "offset_x": 1.4, "offset_y": 1.65 },
         {
           "type": "hitbox",
           "hit_id": 1,
@@ -52,7 +52,7 @@
       "timeline_events": [
         { "type": "velocity", "start_frame": 3, "end_frame": 7, "vx": 5.0, "vy": 0.0, "override_gravity": false },
         { "type": "sfx", "frame": 4, "sfx_id": "sword_swing_mid" },
-        { "type": "vfx", "frame": 6, "vfx_id": "slash_arc_02", "offset_x": 1.6, "offset_y": 1.8 },
+        { "type": "vfx", "frame": 6, "vfx_id": "slash_arc_02", "offset_x": 1.5, "offset_y": 1.65 },
         {
           "type": "hitbox",
           "hit_id": 1,
@@ -85,7 +85,7 @@
       "timeline_events": [
         { "type": "velocity", "start_frame": 4, "end_frame": 9, "vx": 6.5, "vy": 0.0, "override_gravity": false },
         { "type": "sfx", "frame": 6, "sfx_id": "sword_swing_heavy" },
-        { "type": "vfx", "frame": 8, "vfx_id": "slash_vertical_down_03", "offset_x": 1.7, "offset_y": 2.0 },
+        { "type": "vfx", "frame": 8, "vfx_id": "slash_vertical_down_03", "offset_x": 1.55, "offset_y": 2.0 },
         {
           "type": "hitbox",
           "hit_id": 1,
@@ -116,7 +116,7 @@
       "pvp": { "qi_cost": 0, "cooldown_frames": 0, "damage": 45, "qi_gain": 6, "hitstun_frames": 11, "blockstun_frames": 6, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 8 },
       "timeline_events": [
         { "type": "sfx", "frame": 2, "sfx_id": "sword_swing_light" },
-        { "type": "vfx", "frame": 4, "vfx_id": "slash_arc_01", "offset_x": 1.4, "offset_y": 1.6 },
+        { "type": "vfx", "frame": 4, "vfx_id": "slash_air_01", "offset_x": 1.4, "offset_y": 1.55 },
         {
           "type": "hitbox",
           "hit_id": 1,

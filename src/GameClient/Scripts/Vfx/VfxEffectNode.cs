@@ -13,7 +13,8 @@ public enum VfxKind : byte
     ClashSpark = 6,
     GuardBreakBurst = 7,
     SlashHorizontal = 8,
-    SlashVerticalDown = 9
+    SlashVerticalDown = 9,
+    SlashDiagonalAir = 10
 }
 
 /// <summary>
@@ -76,31 +77,43 @@ public partial class VfxEffectNode : Node2D
                 DrawArc(Vector2.Zero, 14f + t * 8f, start, end, 12, c, 3.5f * (1f - t * 0.5f));
                 DrawArc(Vector2.Zero, 10f + t * 6f, start, end, 10, new Color(1.6f, 1.8f, 2.0f, alpha), 1.5f);
                 break;
-
             case VfxKind.SlashHorizontal:
-                // Crisp wide horizontal blade smear sweeping left-to-right (or mirrored).
-                float halfW = 18f + t * 10f;
-                float yBend = 3.5f * (1f - t * 0.4f);
-                var pLeft = new Vector2(-_facing * halfW * 0.55f, yBend);
-                var pMid = new Vector2(_facing * halfW * 0.15f, -yBend * 0.5f);
-                var pRight = new Vector2(_facing * halfW, 0f);
-                DrawLine(pLeft, pMid, c, 3.5f * (1f - t * 0.55f));
-                DrawLine(pMid, pRight, c, 4.5f * (1f - t * 0.55f));
-                DrawLine(pLeft + new Vector2(0f, -1f), pRight, new Color(1.8f, 2.1f, 2.4f, alpha), 1.8f);
+                // Sleek tapered horizontal sword-qi crescent + wind trails (properly mirrored via _facing).
+                float hHead = Mathf.Min(1f, 0.45f + t * 1.45f);
+                float hTail = Mathf.Max(0f, (t - 0.12f) * 1.12f);
+                float hRx = 22f + t * 6f;
+                DrawMirroredCurve(Vector2.Zero, hRx, 7.5f, 2.55f, -0.35f, hTail, hHead, c, 4.2f * (1f - t * 0.45f), 14);
+                DrawMirroredCurve(new Vector2(0f, -0.5f), hRx - 1f, 6.9f, 2.35f, -0.25f, hTail, hHead, new Color(1.8f, 2.15f, 2.5f, alpha), 1.8f * (1f - t * 0.4f), 12);
+                DrawMirroredCurve(new Vector2(-2f, 2.5f), hRx + 3f, 10f, 2.4f, 0.35f, hTail * 0.9f, hHead * 0.85f, new Color(c.R, c.G, c.B, alpha * 0.45f), 1.2f, 10);
                 break;
-
             case VfxKind.SlashVerticalDown:
-                // Heavy overhead-to-ground vertical cleave + ground impact shock.
-                float vStart = _facing >= 0 ? -1.75f : -1.39f;
-                float vEnd = _facing >= 0 ? 0.85f : 2.29f;
-                var arcCenter = new Vector2(-_facing * 4f, 6f);
-                float vr = 22f + t * 7f;
-                DrawArc(arcCenter, vr, vStart, vEnd, 14, c, 5.5f * (1f - t * 0.5f));
-                DrawArc(arcCenter, vr - 3f, vStart, vEnd, 12, new Color(2.2f, 2.0f, 1.3f, alpha), 2.2f);
-                // Ground impact slash flash near bottom of arc
-                var groundPt = new Vector2(_facing * 12f, 16f);
-                DrawLine(groundPt + new Vector2(-12f - t * 10f, 0f), groundPt + new Vector2(12f + t * 10f, 0f),
-                    new Color(2.2f, 1.85f, 0.8f, alpha), 2.5f * (1f - t * 0.5f));
+                // Progressive overhead-to-ground vertical cleave (ground Y=0 sits at exact y = +32f below VFX origin).
+                float vHead = Mathf.Min(1f, 0.35f + t * 2.0f);
+                float vTail = Mathf.Max(0f, (t - 0.32f) * 1.48f);
+                var vCenter = new Vector2(-2f, 2f);
+                float vRx = 23f + t * 4f, vRy = 30f + t * 2f;
+                DrawMirroredCurve(vCenter, vRx, vRy, -1.65f, 1.05f, vTail, vHead, c, 5.2f * (1f - t * 0.45f), 16);
+                DrawMirroredCurve(vCenter, vRx - 3f, vRy - 2f, -1.55f, 1.0f, vTail, vHead, new Color(2.3f, 2.1f, 1.35f, alpha), 2.2f * (1f - t * 0.4f), 14);
+                if (t >= 0.35f)
+                {
+                    float gt = Mathf.Clamp((t - 0.35f) / 0.65f, 0f, 1f);
+                    float gAlpha = 1f - gt, spread = 10f + gt * 16f;
+                    var impact = new Vector2(_facing * 13f, 32f);
+                    var gGold = new Color(2.3f, 1.95f, 0.85f, gAlpha);
+                    var gCyan = new Color(0.95f, 2.05f, 2.5f, gAlpha * 0.9f);
+                    DrawLine(impact + new Vector2(-spread, 0f), impact + new Vector2(spread, 0f), gGold, 2.6f * gAlpha + 0.6f);
+                    DrawLine(impact + new Vector2(-spread * 0.5f, -1f), impact + new Vector2(-spread * 0.9f, -6f - gt * 9f), gCyan, 1.6f);
+                    DrawLine(impact + new Vector2(spread * 0.4f, -1f), impact + new Vector2(spread * 0.85f, -7f - gt * 10f), gCyan, 1.6f);
+                    DrawLine(impact + new Vector2(0f, -1f), impact + new Vector2(_facing * (4f + gt * 8f), -10f - gt * 8f), gGold, 1.4f);
+                }
+                break;
+            case VfxKind.SlashDiagonalAir:
+                // Mid-air diagonal downward-forward crescent matching air_atk_1.
+                float aHead = Mathf.Min(1f, 0.45f + t * 1.55f);
+                float aTail = Mathf.Max(0f, (t - 0.14f) * 1.16f);
+                var aCenter = new Vector2(-2f, -2f);
+                DrawMirroredCurve(aCenter, 22f + t * 5f, 18f + t * 4f, -1.35f, 0.95f, aTail, aHead, c, 4.4f * (1f - t * 0.45f), 14);
+                DrawMirroredCurve(aCenter, 19.5f + t * 4f, 15.5f + t * 3.5f, -1.25f, 0.9f, aTail, aHead, new Color(1.9f, 2.2f, 2.55f, alpha), 1.9f * (1f - t * 0.4f), 12);
                 break;
 
             case VfxKind.QiBurst:
@@ -150,6 +163,23 @@ public partial class VfxEffectNode : Node2D
                 float gr = 8f + t * 30f;
                 DrawArc(Vector2.Zero, gr, 0f, Mathf.Tau, 16, c, 3.5f);
                 break;
+        }
+    }
+
+    private void DrawMirroredCurve(Vector2 localCenter, float rx, float ry, float startAngle, float endAngle,
+        float tailT, float headT, Color color, float maxWidth, int segments)
+    {
+        if (headT <= tailT + 0.01f) return;
+        for (int i = 0; i < segments; i++)
+        {
+            float u0 = Mathf.Lerp(tailT, headT, (float)i / segments);
+            float u1 = Mathf.Lerp(tailT, headT, (float)(i + 1) / segments);
+            float a0 = Mathf.Lerp(startAngle, endAngle, u0);
+            float a1 = Mathf.Lerp(startAngle, endAngle, u1);
+            var p0 = new Vector2(_facing * (localCenter.X + Mathf.Cos(a0) * rx), localCenter.Y + Mathf.Sin(a0) * ry);
+            var p1 = new Vector2(_facing * (localCenter.X + Mathf.Cos(a1) * rx), localCenter.Y + Mathf.Sin(a1) * ry);
+            float taper = Mathf.Clamp((u1 - tailT) / System.Math.Max(0.01f, headT - tailT), 0.15f, 1f);
+            DrawLine(p0, p1, color, System.Math.Max(0.8f, maxWidth * taper));
         }
     }
 }
