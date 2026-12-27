@@ -112,7 +112,7 @@ public class CombatComboAndHitTests
         }
 
         Assert.Equal(new[] { "atk_1", "atk_2", "atk_3" }, seenMoves);
-        // PvP total: 50 + 65 + 90 = 205.
-        Assert.Equal(initialHp - 205, sim.P2.Hp);
+        // PvP damage with -10%/hit scaling: 50*1.0 (50) + 65*0.9 (58) + 90*0.8 (72) = 180.
+        Assert.Equal(initialHp - 180, sim.P2.Hp);
     }
 }

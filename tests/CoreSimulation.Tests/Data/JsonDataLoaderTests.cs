@@ -64,4 +64,28 @@ public class JsonDataLoaderTests
         Assert.False(statsRes.Success);
         Assert.False(moveRes.Success);
     }
+
+    [Fact]
+    public void LoadsProjectilesJson_AndHandlesMalformedJsonSafely()
+    {
+        var reg = new StringIdRegistry();
+        var path = Path.Combine(RepoRoot, "Assets", "Characters", "sword_cultivator_01", "projectiles.json");
+        var res = JsonDataLoader.LoadProjectilesFromFile(path, reg);
+
+        Assert.True(res.Success, res.Error);
+        Assert.True(reg.TryGetId("sword_wave_01", out var waveId));
+        Assert.True(reg.TryGetId("sword_rain_pillar", out var pillarId));
+        Assert.True(res.Value!.TryGet(waveId, out var wave));
+        Assert.True(res.Value.TryGet(pillarId, out var pillar));
+
+        Assert.Equal(ProjectileBehavior.Linear, wave!.Behavior);
+        Assert.True(wave.ParryReflects);
+        Assert.Equal(ProjectileBehavior.StationaryAoe, pillar!.Behavior);
+        Assert.Equal(10, pillar.StartupFrames);
+        Assert.Equal(30, pillar.LifetimeFrames);
+        Assert.Equal(8, pillar.HitIntervalFrames);
+
+        var bad = JsonDataLoader.LoadProjectilesFromJson("{invalid", reg);
+        Assert.False(bad.Success);
+    }
 }

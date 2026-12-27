@@ -12,7 +12,17 @@ public enum FighterStateId : byte
     Fall = 3,
     Dash = 4,
     Move = 5,
-    Hitstun = 6
+    Guard = 6,
+    Blockstun = 7,
+    ParryWindow = 8,
+    ParryWhiff = 9,
+    ParrySuccess = 10,
+    GuardBreak = 11,
+    Clash = 12,
+    Hitstun = 13,
+    AirHitstun = 14,
+    Knockdown = 15,
+    Getup = 16
 }
 
 [Flags]
@@ -69,6 +79,76 @@ public struct HitRecordBuffer
     }
 }
 
+public struct CooldownEntry
+{
+    public ushort MoveId;
+    public int RemainingFrames;
+}
+
+[InlineArray(CooldownTable.Capacity)]
+public struct CooldownArray
+{
+    private CooldownEntry _element0;
+}
+
+/// <summary>
+/// Dynamic zero-allocation cooldown table storing up to 8 active (MoveId, RemainingFrames > 0) pairs.
+/// </summary>
+public struct CooldownTable
+{
+    public const int Capacity = 8;
+    private CooldownArray _entries;
+
+    public readonly int GetRemaining(ushort moveId)
+    {
+        for (int i = 0; i < Capacity; i++)
+        {
+            if (_entries[i].MoveId == moveId && _entries[i].RemainingFrames > 0)
+                return _entries[i].RemainingFrames;
+        }
+        return 0;
+    }
+
+    public void Set(ushort moveId, int frames)
+    {
+        if (moveId == 0 || frames <= 0) return;
+
+        int emptySlot = -1;
+        for (int i = 0; i < Capacity; i++)
+        {
+            if (_entries[i].MoveId == moveId)
+            {
+                _entries[i].RemainingFrames = frames;
+                return;
+            }
+            if (emptySlot < 0 && _entries[i].RemainingFrames <= 0)
+                emptySlot = i;
+        }
+
+        if (emptySlot >= 0)
+            _entries[emptySlot] = new CooldownEntry { MoveId = moveId, RemainingFrames = frames };
+    }
+
+    public void TickAll()
+    {
+        for (int i = 0; i < Capacity; i++)
+        {
+            if (_entries[i].RemainingFrames > 0)
+            {
+                _entries[i].RemainingFrames--;
+                if (_entries[i].RemainingFrames == 0)
+                    _entries[i].MoveId = 0;
+            }
+        }
+    }
+
+    public void Clear()
+    {
+        for (int i = 0; i < Capacity; i++)
+            _entries[i] = default;
+    }
+}
+
 public struct FighterState
 {
     public int PlayerIndex;
@@ -82,18 +162,30 @@ public struct FighterState
     public int Hp;
     public int MaxHp;
     public int Qi;
+    public int MaxQi;
+    public FixedInt GuardHp;
+    public int MaxGuard;
     public int ComboCount;
+    public int JuggleHits;
 
     public FighterStateId State;
     public int StateFrame;
     public int HitstopFrames;
     public int HitstunFrames;
+    public int BlockstunFrames;
+    public int ParryTimer;
+    public int GuardBreakFrames;
+    public int ClashFrames;
+    public int KnockdownFrames;
+    public int GetupFrames;
+    public int WakeupInvulnFrames;
     public int BufferTick;
     public int DashTimer;
     public int DashCooldown;
 
     public ushort CurrentMoveId;
     public int MoveInstanceId;
+    public bool SuperFreezeTriggered;
     public MoveContactFlags ContactFlags;
     public bool OverrideGravity;
     public bool IgnorePushbox;
@@ -101,6 +193,7 @@ public struct FighterState
 
     public InputBuffer Buffer;
     public HitRecordBuffer RecentHits;
+    public CooldownTable Cooldowns;
 
     public readonly bool HasBeenHitBy(int moveInstanceId, int hitId)
         => RecentHits.Contains(moveInstanceId, hitId);

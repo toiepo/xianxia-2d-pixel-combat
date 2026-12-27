@@ -14,7 +14,7 @@ public partial class BattleGreyboxController : Node2D
     private const double FixedDt = 1.0 / 60.0;
 
     private BattleSimulation? _sim;
-    private StringIdRegistry _registry = new();
+    private readonly StringIdRegistry _registry = new();
     private InputRouterNode _inputRouter = null!;
     private GreyboxDebugRenderer _renderer = null!;
     private ArenaCameraController _camera = null!;
@@ -74,6 +74,7 @@ public partial class BattleGreyboxController : Node2D
 
         _camera.UpdateCamera(_sim.P1.Position, _sim.P2.Position, _sim.Arena.Bounds);
         _renderer.SetSimulation(_sim);
+        UpdateHud();
     }
 
     private void LoadInitialSimulation()
@@ -81,15 +82,16 @@ public partial class BattleGreyboxController : Node2D
         var arena = JsonDataLoader.LoadArenaFromFile(GetArenaPath(), _registry);
         var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPath(), _registry);
         var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPath(), _registry);
+        var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPath(), _registry);
 
-        if (!arena.Success || !stats.Success || !moves.Success)
+        if (!arena.Success || !stats.Success || !moves.Success || !projs.Success)
         {
-            _lastReloadMsg = $"LOAD FAIL: {arena.Error ?? stats.Error ?? moves.Error}";
+            _lastReloadMsg = $"LOAD FAIL: {arena.Error ?? stats.Error ?? moves.Error ?? projs.Error}";
             GD.PushError(_lastReloadMsg);
             return;
         }
 
-        _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp);
+        _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, projs.Value!);
         _renderer.SetSimulation(_sim);
     }
 
@@ -98,18 +100,19 @@ public partial class BattleGreyboxController : Node2D
         var arena = JsonDataLoader.LoadArenaFromFile(GetArenaPath(), _registry);
         var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPath(), _registry);
         var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPath(), _registry);
+        var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPath(), _registry);
 
-        if (!arena.Success || !stats.Success || !moves.Success)
+        if (!arena.Success || !stats.Success || !moves.Success || !projs.Success)
         {
-            _lastReloadMsg = $"RELOAD ERR (kept old): {arena.Error ?? stats.Error ?? moves.Error}";
+            _lastReloadMsg = $"RELOAD ERR (kept old): {arena.Error ?? stats.Error ?? moves.Error ?? projs.Error}";
             GD.PushWarning(_lastReloadMsg);
             return;
         }
 
         if (_sim is null)
-            _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp);
+            _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, projs.Value!);
         else
-            _sim.HotReload(arena.Value!, stats.Value!, moves.Value!);
+            _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, projs.Value!);
 
         _lastReloadMsg = $"Hot-Reload OK (tick {_sim.Tick})";
         GD.Print(_lastReloadMsg);
@@ -118,8 +121,10 @@ public partial class BattleGreyboxController : Node2D
     private void UpdateHud()
     {
         string dummy = _inputRouter.P2IsDummy ? "ON" : "OFF";
+        int secs = _sim is null ? 90 : (_sim.RoundTimerFrames + 59) / 60;
+        string freeze = _sim is not null && _sim.SuperFreezeFrames > 0 ? $" | SUPER FREEZE ({_sim.SuperFreezeFrames}f)" : "";
         _statusLabel.Text =
-            "P1: WASD+Space, J/K/L/U/I/O | F2 Dummy: " + dummy + " | F5 Hot-Reload | R Reset\n" +
+            $"T:{secs}s{freeze} | P1: WASD+Space, J/K/L/U/I/O | F2 Dummy:{dummy} | F5 Reload | R Reset\n" +
             _lastReloadMsg;
     }
 
@@ -132,4 +137,5 @@ public partial class BattleGreyboxController : Node2D
     private string GetArenaPath() => Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01", "arena.json");
     private string GetStatsPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "stats.json");
     private string GetMovesetPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "moveset.json");
+    private string GetProjectilesPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "projectiles.json");
 }

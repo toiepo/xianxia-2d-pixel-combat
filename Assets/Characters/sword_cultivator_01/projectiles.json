@@ -1,0 +1,47 @@
+{
+  "projectiles": [
+    {
+      "projectile_id": "sword_wave_01",
+      "behavior": "linear",
+      "hitbox": { "offset_x": 0.0, "offset_y": 0.0, "width": 1.1, "height": 1.4 },
+      "speed": { "x": 14.0, "y": 0.0 },
+      "gravity": 0.0,
+      "startup_frames": 0,
+      "lifetime_frames": 90,
+      "hit_interval_frames": 0,
+      "pierce_count": 0,
+      "destroy_on_wall": true,
+      "clash_priority": 1,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "parry_reflects": true,
+      "pve": { "damage": 140, "hitstun_frames": 16, "blockstun_frames": 10, "hitstop_frames": 5, "chip_damage": 15, "guard_damage": 18 },
+      "pvp": { "damage": 100, "hitstun_frames": 14, "blockstun_frames": 8, "hitstop_frames": 5, "chip_damage": 10, "guard_damage": 15 },
+      "knockback": { "x": 6.0, "y": 1.5 },
+      "vfx_id": "sword_wave_vfx",
+      "sfx_id": "sword_wave_hit"
+    },
+    {
+      "projectile_id": "sword_rain_pillar",
+      "behavior": "stationary_aoe",
+      "hitbox": { "offset_x": 0.0, "offset_y": 3.0, "width": 1.8, "height": 6.0 },
+      "speed": { "x": 0.0, "y": 0.0 },
+      "gravity": 0.0,
+      "startup_frames": 10,
+      "lifetime_frames": 30,
+      "hit_interval_frames": 8,
+      "pierce_count": 99,
+      "destroy_on_wall": false,
+      "clash_priority": 5,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "parry_reflects": false,
+      "pve": { "damage": 90, "hitstun_frames": 16, "blockstun_frames": 10, "hitstop_frames": 4, "chip_damage": 12, "guard_damage": 15 },
+      "pvp": { "damage": 65, "hitstun_frames": 14, "blockstun_frames": 8, "hitstop_frames": 4, "chip_damage": 8, "guard_damage": 12 },
+      "knockback": { "x": 2.0, "y": 4.0 },
+      "telegraph_vfx_id": "pillar_warning_mark",
+      "vfx_id": "gold_sword_pillar_vfx",
+      "sfx_id": "pillar_impact"
+    }
+  ]
+}

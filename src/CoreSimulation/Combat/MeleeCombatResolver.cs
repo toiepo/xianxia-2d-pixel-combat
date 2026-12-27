@@ -3,12 +3,23 @@ using CoreSimulation.Math;
 
 namespace CoreSimulation.Combat;
 
+public enum ClashResult : byte
+{
+    None = 0,
+    BothClashed = 1,
+    P1Won = 2,
+    P2Won = 3
+}
+
 /// <summary>
-/// Resolves Pushbox separation and Melee Hitbox vs Hurtbox collisions with (move_instance_id, hit_id)
-/// deduplication, hitstop, and knockback.y gating (only when launch == true or target is airborne).
+/// Resolves Pushboxes, Melee Clash (checked BEFORE damage), and Melee Hitbox vs Hurtbox collisions.
 /// </summary>
 public static class MeleeCombatResolver
 {
+    public const int ClashHitstopFrames = 6;
+    public const int ClashDurationFrames = 12;
+    private static readonly FixedInt ClashPushbackX = FixedInt.FromInt(5);
+
     public static void ResolvePushboxes(
         ref FighterState p1,
         ref FighterState p2,
@@ -44,6 +55,44 @@ public static class MeleeCombatResolver
         }
     }
 
+    public static ClashResult ResolveMeleeClash(
+        ref FighterState p1,
+        ref FighterState p2,
+        MovesetData moveset)
+    {
+        if (p1.State != FighterStateId.Move || p2.State != FighterStateId.Move)
+            return ClashResult.None;
+        if (p1.HitstopFrames > 0 || p2.HitstopFrames > 0)
+            return ClashResult.None;
+        if (!moveset.TryGetMove(p1.CurrentMoveId, out var m1) || m1 is null) return ClashResult.None;
+        if (!moveset.TryGetMove(p2.CurrentMoveId, out var m2) || m2 is null) return ClashResult.None;
+
+        if (!ActiveHitboxesOverlap(in p1, m1, in p2, m2))
+            return ClashResult.None;
+
+        if (m1.ClashPriority == m2.ClashPriority)
+        {
+            int dir = p1.Position.X <= p2.Position.X ? -1 : 1;
+            EnterClash(ref p1, ClashPushbackX * dir);
+            EnterClash(ref p2, ClashPushbackX * -dir);
+            return ClashResult.BothClashed;
+        }
+
+        if (m1.ClashPriority > m2.ClashPriority)
+        {
+            // P1 wins clash: cancel P2's move so P1's hitbox lands in ResolveMeleeHits.
+            p2.CurrentMoveId = 0;
+            p2.State = p2.IsGrounded ? FighterStateId.Idle : FighterStateId.Fall;
+            p2.StateFrame = 0;
+            return ClashResult.P1Won;
+        }
+
+        p1.CurrentMoveId = 0;
+        p1.State = p1.IsGrounded ? FighterStateId.Idle : FighterStateId.Fall;
+        p1.StateFrame = 0;
+        return ClashResult.P2Won;
+    }
+
     public static void ResolveMeleeHits(
         ref FighterState p1,
         ref FighterState p2,
@@ -51,9 +100,42 @@ public static class MeleeCombatResolver
         MovesetData moveset,
         CombatMode mode)
     {
-        var attackerStats = statsData.GetStats(mode);
-        TryApplyHit(ref p1, ref p2, statsData.DefaultHurtbox, attackerStats, moveset, mode);
-        TryApplyHit(ref p2, ref p1, statsData.DefaultHurtbox, attackerStats, moveset, mode);
+        var modeStats = statsData.GetStats(mode);
+        TryApplyHit(ref p1, ref p2, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode);
+        TryApplyHit(ref p2, ref p1, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode);
+    }
+
+    private static bool ActiveHitboxesOverlap(
+        in FighterState p1, MoveData m1,
+        in FighterState p2, MoveData m2)
+    {
+        foreach (var e1 in m1.TimelineEvents)
+        {
+            if (e1.Type != TimelineEventType.Hitbox || p1.StateFrame < e1.StartFrame || p1.StateFrame > e1.EndFrame)
+                continue;
+            var r1 = FixedRect.FromBoxDef(p1.Position, p1.Facing, e1.Box);
+
+            foreach (var e2 in m2.TimelineEvents)
+            {
+                if (e2.Type != TimelineEventType.Hitbox || p2.StateFrame < e2.StartFrame || p2.StateFrame > e2.EndFrame)
+                    continue;
+                var r2 = FixedRect.FromBoxDef(p2.Position, p2.Facing, e2.Box);
+                if (r1.Overlaps(r2))
+                    return true;
+            }
+        }
+        return false;
+    }
+
+    private static void EnterClash(ref FighterState fighter, FixedInt kbX)
+    {
+        fighter.State = FighterStateId.Clash;
+        fighter.StateFrame = 0;
+        fighter.ClashFrames = ClashDurationFrames;
+        fighter.HitstopFrames = ClashHitstopFrames;
+        fighter.CurrentMoveId = 0;
+        fighter.ContactFlags = MoveContactFlags.None;
+        fighter.Velocity = new FixedVec2(kbX, fighter.IsGrounded ? FixedInt.Zero : fighter.Velocity.Y);
     }
 
     private static void TryApplyHit(
@@ -61,12 +143,11 @@ public static class MeleeCombatResolver
         ref FighterState defender,
         in BoxDef hurtboxDef,
         in CombatModeStats attackerStats,
+        in CombatModeStats defenderStats,
         MovesetData moveset,
         CombatMode mode)
     {
         if (attacker.State != FighterStateId.Move || attacker.HitstopFrames > 0)
-            return;
-        if (defender.IsInvulnerable)
             return;
         if (!moveset.TryGetMove(attacker.CurrentMoveId, out var move) || move is null)
             return;
@@ -83,44 +164,39 @@ public static class MeleeCombatResolver
             var hitbox = FixedRect.FromBoxDef(attacker.Position, attacker.Facing, ev.Box);
             if (!hitbox.Overlaps(hurtbox)) continue;
 
-            defender.RecordHit(attacker.MoveInstanceId, ev.HitId);
-            attacker.ContactFlags |= MoveContactFlags.Hit;
-
             int baseDamage = moveStats.Damage;
             int hitstun = moveStats.HitstunFrames;
+            int blockstun = moveStats.BlockstunFrames;
             int hitstop = moveStats.HitstopFrames;
+            int chip = moveStats.ChipDamage;
+            int guardDmg = moveStats.GuardDamage;
 
             if (ev.Override is not null)
             {
-                var modeOverride = mode == CombatMode.Pve ? ev.Override.Pve : ev.Override.Pvp;
-                if (modeOverride?.Damage is int ovDmg) baseDamage = ovDmg;
-                if (modeOverride?.HitstunFrames is int ovStun) hitstun = ovStun;
-                if (modeOverride?.HitstopFrames is int ovStop) hitstop = ovStop;
+                var ov = mode == CombatMode.Pve ? ev.Override.Pve : ev.Override.Pvp;
+                if (ov?.Damage is int d) baseDamage = d;
+                if (ov?.HitstunFrames is int hs) hitstun = hs;
+                if (ov?.BlockstunFrames is int bs) blockstun = bs;
+                if (ov?.HitstopFrames is int hst) hitstop = hst;
+                if (ov?.ChipDamage is int cd) chip = cd;
+                if (ov?.GuardDamage is int gd) guardDmg = gd;
                 if (ev.Override.DamageScale is FixedInt scale)
                     baseDamage = (FixedInt.FromInt(baseDamage) * scale).ToIntTruncated();
             }
 
-            int finalDamage = (FixedInt.FromInt(baseDamage) * attackerStats.DamageMultiplier).ToIntTruncated();
-            defender.Hp = System.Math.Max(0, defender.Hp - finalDamage);
-            defender.ComboCount++;
+            var outcome = DamageAndReactionHelper.ApplyHit(
+                ref attacker, ref defender, attackerStats, defenderStats, attacker.Facing,
+                baseDamage, moveStats.QiGain, hitstun, blockstun, hitstop, chip, guardDmg,
+                ev.Knockback, ev.Launch, move.IsUnblockable, move.IsParryable);
 
-            attacker.HitstopFrames = hitstop;
-            defender.HitstopFrames = hitstop;
+            if (outcome == HitOutcome.Ignored)
+                continue;
 
-            // Cancel any active move on defender and enter Hitstun.
-            defender.State = FighterStateId.Hitstun;
-            defender.StateFrame = 0;
-            defender.HitstunFrames = hitstun;
-            defender.CurrentMoveId = 0;
-            defender.ContactFlags = MoveContactFlags.None;
-            defender.OverrideGravity = false;
-
-            var kbX = ev.Knockback.X * attacker.Facing;
-            // Only apply knockback.y when launch == true or defender is already airborne.
-            var kbY = (ev.Launch || !defender.IsGrounded) ? ev.Knockback.Y : FixedInt.Zero;
-            if (ev.Launch)
-                defender.IsGrounded = false;
-            defender.Velocity = new FixedVec2(kbX, kbY);
+            defender.RecordHit(attacker.MoveInstanceId, ev.HitId);
+            if (outcome == HitOutcome.Hit)
+                attacker.ContactFlags |= MoveContactFlags.Hit;
+            else if (outcome == HitOutcome.Blocked)
+                attacker.ContactFlags |= MoveContactFlags.Blocked;
         }
     }
 }

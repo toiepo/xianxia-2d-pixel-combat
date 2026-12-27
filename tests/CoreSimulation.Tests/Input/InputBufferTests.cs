@@ -64,4 +64,19 @@ public class InputBufferTests
 
         Assert.False(buffer.TryConsumeBest(2, all, out _));
     }
+
+    [Fact]
+    public void Buffer_ExpiresStrictlyAfterFiveBufferTicks_EvenWithEmptyFramesInBetween()
+    {
+        var buffer = new InputBuffer();
+        buffer.Push(new InputFrame(10, 0, 0, InputButtons.Attack, InputButtons.Attack, InputButtons.None));
+
+        // Push 10 empty frames (which Push skips).
+        for (int t = 11; t <= 20; t++)
+            buffer.Push(new InputFrame(t, 0, 0, InputButtons.None, InputButtons.None, InputButtons.None));
+
+        // Still valid at BufferTick 14 (age = 4), strictly expired at 15 (age = 5).
+        Assert.True(buffer.TryPeekBest(14, InputButtons.Attack, out _));
+        Assert.False(buffer.TryPeekBest(15, InputButtons.Attack, out _));
+    }
 }

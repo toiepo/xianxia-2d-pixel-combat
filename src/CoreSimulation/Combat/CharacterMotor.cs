@@ -36,7 +36,7 @@ public static class CharacterMotor
                 fighter.Velocity = new FixedVec2(FixedInt.Zero, fighter.Velocity.Y);
             }
         }
-        else if (fighter.IsGrounded && fighter.State == FighterStateId.Hitstun)
+        else if (fighter.IsGrounded && fighter.State is FighterStateId.Hitstun or FighterStateId.Blockstun or FighterStateId.GuardBreak or FighterStateId.Guard or FighterStateId.Clash or FighterStateId.ParryWindow or FighterStateId.ParryWhiff or FighterStateId.ParrySuccess)
         {
             ApplyGroundFriction(ref fighter, stats.GroundFriction);
         }
@@ -46,9 +46,15 @@ public static class CharacterMotor
             fighter.Velocity = new FixedVec2(fighter.Velocity.X, fighter.Velocity.Y * FixedInt.Half);
 
         // Apply separate ascending/descending gravity unless overridden by timeline velocity event.
+        // Juggle Decay: +15% gravity per juggle hit while in AirHitstun.
         if (!fighter.OverrideGravity && !fighter.IsGrounded)
         {
             var gravity = fighter.Velocity.Y > FixedInt.Zero ? stats.GravityUp : stats.GravityDown;
+            if (fighter.State == FighterStateId.AirHitstun && fighter.JuggleHits > 0)
+            {
+                var juggleScale = FixedInt.FromRaw(1000 + fighter.JuggleHits * 150);
+                gravity *= juggleScale;
+            }
             fighter.Velocity = new FixedVec2(fighter.Velocity.X, fighter.Velocity.Y - gravity.PerTick());
         }
 
@@ -103,6 +109,13 @@ public static class CharacterMotor
         {
             fighter.CoyoteTimer = stats.CoyoteFrames;
             fighter.JumpsUsed = 0;
+            if (fighter.State == FighterStateId.AirHitstun)
+            {
+                fighter.State = FighterStateId.Knockdown;
+                fighter.StateFrame = 0;
+                fighter.KnockdownFrames = 18;
+                fighter.Velocity = FixedVec2.Zero;
+            }
         }
         else if (fighter.CoyoteTimer > 0)
             fighter.CoyoteTimer--;

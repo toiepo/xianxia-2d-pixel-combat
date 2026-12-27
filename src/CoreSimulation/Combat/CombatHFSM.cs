@@ -5,36 +5,32 @@ using CoreSimulation.Math;
 namespace CoreSimulation.Combat;
 
 /// <summary>
-/// Basic CombatHFSM: Locomotion (idle/run/jump_up/fall), Action (dash built-in + moveset.json),
-/// and Reaction (hitstun). InputBuffer records inputs even during Hitstop.
+/// Full CombatHFSM: Locomotion, Dash, data-driven Moves (with Qi/Cooldown/Projectile/SuperFreeze),
+/// and delegates Defense/Reaction to CombatHFSMDefenseAndReaction.
 /// </summary>
 public static class CombatHFSM
 {
     public static void Step(
         ref FighterState fighter,
         in InputFrame input,
-        int currentTick,
         ArenaData arena,
         CharacterStatsData statsData,
         MovesetData moveset,
+        ProjectileCatalogData projectilesCatalog,
+        ref ProjectilePool projectiles,
+        ref int nextProjectileInstanceId,
         CombatMode mode,
-        ref int nextMoveInstanceId)
+        ref int nextMoveInstanceId,
+        out int triggeredSuperFreeze)
     {
+        triggeredSuperFreeze = 0;
         var stats = statsData.GetStats(mode);
 
-        // Advance logical buffer clock only when NOT frozen in hitstop so inputs pressed
-        // during hitstop stay valid for 5 active frames after hitstop ends.
+        // Advance logical buffer clock only when NOT frozen in hitstop.
         if (fighter.HitstopFrames <= 0)
             fighter.BufferTick++;
 
-        var bufferedFrame = new InputFrame(
-            fighter.BufferTick,
-            input.MoveX,
-            input.MoveY,
-            input.Pressed,
-            input.Held,
-            input.Released);
-        fighter.Buffer.Push(bufferedFrame);
+        fighter.Buffer.Push(new InputFrame(fighter.BufferTick, input.MoveX, input.MoveY, input.Pressed, input.Held, input.Released));
 
         if (fighter.HitstopFrames > 0)
         {
@@ -42,75 +38,64 @@ public static class CombatHFSM
             return;
         }
 
-        int bufferTick = fighter.BufferTick;
-
-        if (fighter.DashCooldown > 0)
-            fighter.DashCooldown--;
+        if (fighter.DashCooldown > 0) fighter.DashCooldown--;
+        fighter.Cooldowns.TickAll();
 
         fighter.IgnorePushbox = false;
-        fighter.IsInvulnerable = false;
         fighter.OverrideGravity = false;
+
+        if (fighter.WakeupInvulnFrames > 0)
+        {
+            fighter.WakeupInvulnFrames--;
+            fighter.IsInvulnerable = true;
+        }
+        else
+        {
+            fighter.IsInvulnerable = false;
+        }
+
+        // Guard regenerates only when NOT in Guard / Blockstun / GuardBreak.
+        if (fighter.State is not (FighterStateId.Guard or FighterStateId.Blockstun or FighterStateId.GuardBreak))
+        {
+            var maxGuard = FixedInt.FromInt(fighter.MaxGuard);
+            if (fighter.GuardHp < maxGuard)
+                fighter.GuardHp = FixedInt.Min(maxGuard, fighter.GuardHp + stats.GuardRegenPerSec.PerTick());
+        }
 
         switch (fighter.State)
         {
-            case FighterStateId.Hitstun:
-                StepHitstun(ref fighter, input, arena, statsData.Pushbox, stats);
-                break;
-
             case FighterStateId.Dash:
                 StepDash(ref fighter, input, arena, statsData.Pushbox, stats);
                 break;
 
             case FighterStateId.Move:
-                StepMove(ref fighter, input, bufferTick, arena, statsData.Pushbox, stats, moveset, ref nextMoveInstanceId);
+                StepMove(ref fighter, input, arena, statsData.Pushbox, stats, moveset, projectilesCatalog,
+                    ref projectiles, ref nextProjectileInstanceId, mode, ref nextMoveInstanceId, out triggeredSuperFreeze);
+                break;
+
+            case FighterStateId.Idle or FighterStateId.Run or FighterStateId.JumpUp or FighterStateId.Fall:
+                StepLocomotion(ref fighter, input, arena, statsData.Pushbox, stats, moveset, mode, ref nextMoveInstanceId);
                 break;
 
             default:
-                StepLocomotion(ref fighter, input, bufferTick, arena, statsData.Pushbox, stats, moveset, ref nextMoveInstanceId);
+                CombatHFSMDefenseAndReaction.StepDefenseOrReaction(ref fighter, input, arena, statsData, stats, moveset, mode, ref nextMoveInstanceId);
                 break;
         }
     }
 
-    private static void StepHitstun(
-        ref FighterState fighter,
-        in InputFrame input,
-        ArenaData arena,
-        in BoxDef pushbox,
-        in CombatModeStats stats)
+    private static void StepDash(ref FighterState fighter, in InputFrame input, ArenaData arena, in BoxDef pushbox, in CombatModeStats stats)
     {
         fighter.StateFrame++;
-        CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: false);
-
-        if (fighter.HitstunFrames > 0)
-            fighter.HitstunFrames--;
-
-        if (fighter.HitstunFrames <= 0 && fighter.IsGrounded)
-        {
-            fighter.ComboCount = 0;
-            fighter.State = FighterStateId.Idle;
-            fighter.StateFrame = 0;
-        }
-    }
-
-    private static void StepDash(
-        ref FighterState fighter,
-        in InputFrame input,
-        ArenaData arena,
-        in BoxDef pushbox,
-        in CombatModeStats stats)
-    {
-        fighter.StateFrame++;
-        fighter.IsInvulnerable = fighter.StateFrame <= stats.DashIframeFrames;
+        if (fighter.StateFrame <= stats.DashIframeFrames)
+            fighter.IsInvulnerable = true;
         fighter.IgnorePushbox = true;
         fighter.OverrideGravity = true;
         fighter.Velocity = new FixedVec2(stats.DashSpeed * fighter.Facing, FixedInt.Zero);
-
         CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: false);
 
-        fighter.DashTimer--;
-        if (fighter.DashTimer <= 0)
+        if (--fighter.DashTimer <= 0)
         {
-            fighter.Velocity = new FixedVec2(FixedInt.Zero, FixedInt.Zero);
+            fighter.Velocity = FixedVec2.Zero;
             fighter.State = fighter.IsGrounded ? FighterStateId.Idle : FighterStateId.Fall;
             fighter.StateFrame = 0;
         }
@@ -119,13 +104,18 @@ public static class CombatHFSM
     private static void StepMove(
         ref FighterState fighter,
         in InputFrame input,
-        int currentTick,
         ArenaData arena,
         in BoxDef pushbox,
         in CombatModeStats stats,
         MovesetData moveset,
-        ref int nextMoveInstanceId)
+        ProjectileCatalogData projectilesCatalog,
+        ref ProjectilePool projectiles,
+        ref int nextProjectileInstanceId,
+        CombatMode mode,
+        ref int nextMoveInstanceId,
+        out int triggeredSuperFreeze)
     {
+        triggeredSuperFreeze = 0;
         if (!moveset.TryGetMove(fighter.CurrentMoveId, out var move) || move is null)
         {
             fighter.State = fighter.IsGrounded ? FighterStateId.Idle : FighterStateId.Fall;
@@ -136,7 +126,7 @@ public static class CombatHFSM
 
         fighter.StateFrame++;
 
-        if (TryCancelMove(ref fighter, input, currentTick, stats, moveset, move, ref nextMoveInstanceId))
+        if (TryCancelMove(ref fighter, input, stats, moveset, move, mode, ref nextMoveInstanceId))
             return;
 
         if (fighter.StateFrame >= move.TotalFrames)
@@ -148,46 +138,52 @@ public static class CombatHFSM
             return;
         }
 
-        ApplyTimelineFlagsAndVelocity(ref fighter, move);
+        ApplyTimelineEvents(ref fighter, move, arena, projectilesCatalog, ref projectiles, ref nextProjectileInstanceId, out triggeredSuperFreeze);
         CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: false);
     }
 
     private static void StepLocomotion(
         ref FighterState fighter,
         in InputFrame input,
-        int currentTick,
         ArenaData arena,
         in BoxDef pushbox,
         in CombatModeStats stats,
         MovesetData moveset,
+        CombatMode mode,
         ref int nextMoveInstanceId)
     {
-        if (input.MoveX != 0)
-            fighter.Facing = input.MoveX;
-
-        if (TryStartFromNeutral(ref fighter, input, currentTick, stats, moveset, ref nextMoveInstanceId))
+        if (input.MoveX != 0) fighter.Facing = input.MoveX;
+        if (TryStartFromNeutral(ref fighter, input, stats, moveset, mode, ref nextMoveInstanceId))
             return;
 
         CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: true);
-
-        if (!fighter.IsGrounded)
-            fighter.State = fighter.Velocity.Y > FixedInt.Zero ? FighterStateId.JumpUp : FighterStateId.Fall;
-        else
-            fighter.State = FixedInt.Abs(fighter.Velocity.X) > FixedInt.Zero ? FighterStateId.Run : FighterStateId.Idle;
+        fighter.State = !fighter.IsGrounded
+            ? (fighter.Velocity.Y > FixedInt.Zero ? FighterStateId.JumpUp : FighterStateId.Fall)
+            : (FixedInt.Abs(fighter.Velocity.X) > FixedInt.Zero ? FighterStateId.Run : FighterStateId.Idle);
         fighter.StateFrame++;
     }
 
-    private static bool TryStartFromNeutral(
+    internal static bool TryStartFromNeutral(
         ref FighterState fighter,
         in InputFrame input,
-        int currentTick,
         in CombatModeStats stats,
         MovesetData moveset,
+        CombatMode mode,
         ref int nextMoveInstanceId)
     {
-        var allowed = InputButtons.Dash | InputButtons.Attack | InputButtons.Skill1 | InputButtons.Skill2 | InputButtons.Ultimate | InputButtons.Jump;
-        if (!fighter.Buffer.TryPeekBest(currentTick, allowed, out var best))
+        const InputButtons allowed = InputButtons.Ultimate | InputButtons.Guard | InputButtons.Dash |
+                                     InputButtons.Skill2 | InputButtons.Skill1 | InputButtons.Attack | InputButtons.Jump;
+        if (!fighter.Buffer.TryPeekBest(fighter.BufferTick, allowed, out var best))
             return false;
+
+        if (best == InputButtons.Guard)
+        {
+            fighter.Buffer.ConsumeButton(InputButtons.Guard);
+            fighter.State = FighterStateId.ParryWindow;
+            fighter.StateFrame = 0;
+            fighter.ParryTimer = stats.ParryWindowFrames;
+            return true;
+        }
 
         if (best == InputButtons.Dash && fighter.DashCooldown <= 0)
         {
@@ -209,7 +205,6 @@ public static class CombatHFSM
                 fighter.StateFrame = 0;
                 return true;
             }
-
             int effectiveUsed = fighter.JumpsUsed == 0 ? 1 : fighter.JumpsUsed;
             if (effectiveUsed < stats.MaxJumps)
             {
@@ -225,11 +220,11 @@ public static class CombatHFSM
         var requiredZone = fighter.IsGrounded ? UsableInFlags.Ground : UsableInFlags.Air;
         foreach (var move in moveset.Moves)
         {
-            if (move.IsChainOnly || move.TriggerInput != best) continue;
-            if ((move.UsableIn & requiredZone) == 0) continue;
+            if (move.IsChainOnly || move.TriggerInput != best || (move.UsableIn & requiredZone) == 0) continue;
+            if (!CanAffordMove(in fighter, move, mode)) continue;
 
             fighter.Buffer.ConsumeButton(best);
-            StartMove(ref fighter, move, ref nextMoveInstanceId);
+            StartMove(ref fighter, move, mode, ref nextMoveInstanceId);
             return true;
         }
 
@@ -239,27 +234,24 @@ public static class CombatHFSM
     private static bool TryCancelMove(
         ref FighterState fighter,
         in InputFrame input,
-        int currentTick,
         in CombatModeStats stats,
         MovesetData moveset,
         MoveData currentMove,
+        CombatMode mode,
         ref int nextMoveInstanceId)
     {
         var cancel = fighter.ContactFlags.HasFlag(MoveContactFlags.Hit) ? currentMove.CancelRules.OnHit
             : fighter.ContactFlags.HasFlag(MoveContactFlags.Blocked) ? currentMove.CancelRules.OnBlock
             : currentMove.CancelRules.OnWhiff;
-
         if (cancel is null || fighter.StateFrame < cancel.WindowStart)
             return false;
 
         InputButtons allowed = cancel.AllowDash && fighter.DashCooldown <= 0 ? InputButtons.Dash : InputButtons.None;
         foreach (var moveId in cancel.IntoMoveIds)
-        {
-            if (moveset.TryGetMove(moveId, out var target) && target is not null)
-                allowed |= target.TriggerInput;
-        }
+            if (moveset.TryGetMove(moveId, out var t) && t is not null && CanAffordMove(in fighter, t, mode))
+                allowed |= t.TriggerInput;
 
-        if (!fighter.Buffer.TryPeekBest(currentTick, allowed, out var best))
+        if (!fighter.Buffer.TryPeekBest(fighter.BufferTick, allowed, out var best))
             return false;
 
         if (best == InputButtons.Dash && cancel.AllowDash && fighter.DashCooldown <= 0)
@@ -272,18 +264,24 @@ public static class CombatHFSM
         var requiredZone = fighter.IsGrounded ? UsableInFlags.Ground : UsableInFlags.Air;
         foreach (var moveId in cancel.IntoMoveIds)
         {
-            if (!moveset.TryGetMove(moveId, out var target) || target is null) continue;
-            if (target.TriggerInput != best || (target.UsableIn & requiredZone) == 0) continue;
+            if (!moveset.TryGetMove(moveId, out var t) || t is null) continue;
+            if (t.TriggerInput != best || (t.UsableIn & requiredZone) == 0 || !CanAffordMove(in fighter, t, mode)) continue;
 
             fighter.Buffer.ConsumeButton(best);
-            StartMove(ref fighter, target, ref nextMoveInstanceId);
+            StartMove(ref fighter, t, mode, ref nextMoveInstanceId);
             return true;
         }
 
         return false;
     }
 
-    private static void StartDash(ref FighterState fighter, in InputFrame input, in CombatModeStats stats)
+    private static bool CanAffordMove(in FighterState fighter, MoveData move, CombatMode mode)
+    {
+        var mStats = move.GetStats(mode);
+        return fighter.Qi >= mStats.QiCost && fighter.Cooldowns.GetRemaining(move.MoveId) <= 0;
+    }
+
+    internal static void StartDash(ref FighterState fighter, in InputFrame input, in CombatModeStats stats)
     {
         if (input.MoveX != 0) fighter.Facing = input.MoveX;
         fighter.State = FighterStateId.Dash;
@@ -294,30 +292,55 @@ public static class CombatHFSM
         fighter.ContactFlags = MoveContactFlags.None;
     }
 
-    private static void StartMove(ref FighterState fighter, MoveData move, ref int nextMoveInstanceId)
+    private static void StartMove(ref FighterState fighter, MoveData move, CombatMode mode, ref int nextMoveInstanceId)
     {
+        var mStats = move.GetStats(mode);
+        fighter.Qi = System.Math.Max(0, fighter.Qi - mStats.QiCost);
+        if (mStats.CooldownFrames > 0)
+            fighter.Cooldowns.Set(move.MoveId, mStats.CooldownFrames);
+
         fighter.State = FighterStateId.Move;
         fighter.StateFrame = 0;
         fighter.CurrentMoveId = move.MoveId;
         fighter.MoveInstanceId = nextMoveInstanceId++;
+        fighter.SuperFreezeTriggered = false;
         fighter.ContactFlags = MoveContactFlags.None;
         fighter.Velocity = new FixedVec2(FixedInt.Zero, fighter.IsGrounded ? FixedInt.Zero : fighter.Velocity.Y);
     }
 
-    private static void ApplyTimelineFlagsAndVelocity(ref FighterState fighter, MoveData move)
+    private static void ApplyTimelineEvents(
+        ref FighterState fighter,
+        MoveData move,
+        ArenaData arena,
+        ProjectileCatalogData projectilesCatalog,
+        ref ProjectilePool projectiles,
+        ref int nextProjectileInstanceId,
+        out int triggeredSuperFreeze)
     {
+        triggeredSuperFreeze = 0;
         foreach (var ev in move.TimelineEvents)
         {
-            if (fighter.StateFrame < ev.StartFrame || fighter.StateFrame > ev.EndFrame) continue;
-            if (ev.Type == TimelineEventType.Flag)
+            switch (ev.Type)
             {
-                if (ev.Flag == FighterFlagKind.Iframe) fighter.IsInvulnerable = true;
-                else if (ev.Flag == FighterFlagKind.IgnorePushbox) fighter.IgnorePushbox = true;
-            }
-            else if (ev.Type == TimelineEventType.Velocity)
-            {
-                fighter.OverrideGravity = ev.OverrideGravity;
-                fighter.Velocity = new FixedVec2(ev.Vx * fighter.Facing, ev.Vy);
+                case TimelineEventType.Flag when fighter.StateFrame >= ev.StartFrame && fighter.StateFrame <= ev.EndFrame:
+                    if (ev.Flag == FighterFlagKind.Iframe) fighter.IsInvulnerable = true;
+                    else if (ev.Flag == FighterFlagKind.IgnorePushbox) fighter.IgnorePushbox = true;
+                    break;
+
+                case TimelineEventType.Velocity when fighter.StateFrame >= ev.StartFrame && fighter.StateFrame <= ev.EndFrame:
+                    fighter.OverrideGravity = ev.OverrideGravity;
+                    fighter.Velocity = new FixedVec2(ev.Vx * fighter.Facing, ev.Vy);
+                    break;
+
+                case TimelineEventType.SpawnProjectile when fighter.StateFrame == ev.Frame:
+                    ProjectileSystem.Spawn(ref projectiles, ref nextProjectileInstanceId, in fighter, in arena,
+                        projectilesCatalog, ev.AssetId, ev.SpawnAnchor, ev.OffsetX, ev.OffsetY);
+                    break;
+
+                case TimelineEventType.SuperFreeze when fighter.StateFrame == ev.Frame && !fighter.SuperFreezeTriggered:
+                    fighter.SuperFreezeTriggered = true;
+                    triggeredSuperFreeze = ev.DurationFrames;
+                    break;
             }
         }
     }

@@ -102,6 +102,73 @@ public static class JsonDataLoader
         catch (Exception ex) { return LoadResult<MovesetData>.Fail($"moveset.json error: {ex.Message}"); }
     }
 
+    public static LoadResult<ProjectileCatalogData> LoadProjectilesFromFile(string path, StringIdRegistry registry)
+        => LoadFromFile(path, json => LoadProjectilesFromJson(json, registry));
+
+    public static LoadResult<ProjectileCatalogData> LoadProjectilesFromJson(string json, StringIdRegistry registry)
+    {
+        try
+        {
+            var dto = JsonSerializer.Deserialize<ProjectilesDto>(json, Options)
+                ?? throw new InvalidDataException("projectiles.json deserialized to null.");
+
+            var list = new ProjectileDef[dto.Projectiles.Count];
+            for (int i = 0; i < dto.Projectiles.Count; i++)
+                list[i] = MapProjectile(dto.Projectiles[i], registry);
+
+            return LoadResult<ProjectileCatalogData>.Ok(new ProjectileCatalogData(list));
+        }
+        catch (Exception ex) { return LoadResult<ProjectileCatalogData>.Fail($"projectiles.json error: {ex.Message}"); }
+    }
+
+    private static ProjectileDef MapProjectile(ProjectileDto d, StringIdRegistry reg)
+    {
+        if (string.IsNullOrWhiteSpace(d.ProjectileId))
+            throw new InvalidDataException("Projectile missing projectile_id.");
+
+        var behavior = d.Behavior.ToLowerInvariant() switch
+        {
+            "linear" => ProjectileBehavior.Linear,
+            "stationary_aoe" => ProjectileBehavior.StationaryAoe,
+            _ => throw new InvalidDataException($"Unknown projectile behavior: {d.Behavior}")
+        };
+
+        return new ProjectileDef
+        {
+            ProjectileId = reg.Register(d.ProjectileId),
+            ProjectileName = d.ProjectileId,
+            Behavior = behavior,
+            Hitbox = MapBox(d.Hitbox),
+            Speed = new FixedVec2(FixedInt.FromDecimal(d.Speed.X), FixedInt.FromDecimal(d.Speed.Y)),
+            Gravity = FixedInt.FromDecimal(d.Gravity),
+            StartupFrames = d.StartupFrames,
+            LifetimeFrames = d.LifetimeFrames,
+            HitIntervalFrames = d.HitIntervalFrames,
+            PierceCount = d.PierceCount,
+            DestroyOnWall = d.DestroyOnWall,
+            ClashPriority = d.ClashPriority,
+            IsUnblockable = d.IsUnblockable,
+            IsParryable = d.IsParryable,
+            ParryReflects = d.ParryReflects,
+            Pve = MapProjectileStats(d.Pve),
+            Pvp = MapProjectileStats(d.Pvp),
+            Knockback = new FixedVec2(FixedInt.FromDecimal(d.Knockback.X), FixedInt.FromDecimal(d.Knockback.Y)),
+            TelegraphVfxId = reg.Register(d.TelegraphVfxId),
+            VfxId = reg.Register(d.VfxId),
+            SfxId = reg.Register(d.SfxId)
+        };
+    }
+
+    private static ProjectileCombatStats MapProjectileStats(ProjectileCombatStatsDto d) => new()
+    {
+        Damage = d.Damage,
+        HitstunFrames = d.HitstunFrames,
+        BlockstunFrames = d.BlockstunFrames,
+        HitstopFrames = d.HitstopFrames,
+        ChipDamage = d.ChipDamage,
+        GuardDamage = d.GuardDamage
+    };
+
     private static LoadResult<T> LoadFromFile<T>(string path, Func<string, LoadResult<T>> parser)
     {
         try

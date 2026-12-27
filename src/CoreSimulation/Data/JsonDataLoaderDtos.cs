@@ -185,3 +185,42 @@ internal sealed class TimelineEventDto
     [JsonPropertyName("duration_frames")] public int DurationFrames { get; set; }
     [JsonPropertyName("camera_zoom")] public decimal CameraZoom { get; set; }
 }
+
+internal sealed class ProjectilesDto
+{
+    [JsonPropertyName("projectiles")] public List<ProjectileDto> Projectiles { get; set; } = new();
+}
+
+internal sealed class ProjectileCombatStatsDto
+{
+    [JsonPropertyName("damage")] public int Damage { get; set; }
+    [JsonPropertyName("hitstun_frames")] public int HitstunFrames { get; set; }
+    [JsonPropertyName("blockstun_frames")] public int BlockstunFrames { get; set; }
+    [JsonPropertyName("hitstop_frames")] public int HitstopFrames { get; set; }
+    [JsonPropertyName("chip_damage")] public int ChipDamage { get; set; }
+    [JsonPropertyName("guard_damage")] public int GuardDamage { get; set; }
+}
+
+internal sealed class ProjectileDto
+{
+    [JsonPropertyName("projectile_id")] public string ProjectileId { get; set; } = "";
+    [JsonPropertyName("behavior")] public string Behavior { get; set; } = "linear";
+    [JsonPropertyName("hitbox")] public BoxDto Hitbox { get; set; } = new();
+    [JsonPropertyName("speed")] public Vec2Dto Speed { get; set; } = new();
+    [JsonPropertyName("gravity")] public decimal Gravity { get; set; }
+    [JsonPropertyName("startup_frames")] public int StartupFrames { get; set; }
+    [JsonPropertyName("lifetime_frames")] public int LifetimeFrames { get; set; }
+    [JsonPropertyName("hit_interval_frames")] public int HitIntervalFrames { get; set; }
+    [JsonPropertyName("pierce_count")] public int PierceCount { get; set; }
+    [JsonPropertyName("destroy_on_wall")] public bool DestroyOnWall { get; set; }
+    [JsonPropertyName("clash_priority")] public int ClashPriority { get; set; }
+    [JsonPropertyName("is_unblockable")] public bool IsUnblockable { get; set; }
+    [JsonPropertyName("is_parryable")] public bool IsParryable { get; set; }
+    [JsonPropertyName("parry_reflects")] public bool ParryReflects { get; set; }
+    [JsonPropertyName("pve")] public ProjectileCombatStatsDto Pve { get; set; } = new();
+    [JsonPropertyName("pvp")] public ProjectileCombatStatsDto Pvp { get; set; } = new();
+    [JsonPropertyName("knockback")] public Vec2Dto Knockback { get; set; } = new();
+    [JsonPropertyName("telegraph_vfx_id")] public string? TelegraphVfxId { get; set; }
+    [JsonPropertyName("vfx_id")] public string? VfxId { get; set; }
+    [JsonPropertyName("sfx_id")] public string? SfxId { get; set; }
+}
