@@ -134,13 +134,15 @@ public class DefenseClashAndJuggleTests
         sim.P2.IsGrounded = false;
 
         DamageAndReactionHelper.ApplyHit(ref sim.P1, ref sim.P2, ms, ms, 1, 50, 10, 24, 8, 0, 0, 10,
-            new FixedVec2(FixedInt.Zero, FixedInt.FromInt(3)), launch: true, isUnblockable: false, isParryable: true);
+            new FixedVec2(FixedInt.Zero, FixedInt.FromInt(3)), launch: true, isUnblockable: false, isParryable: true,
+            ref sim.Events, emitEvents: true, currentTick: 0);
         int firstHitstun = sim.P2.HitstunFrames;
         Assert.Equal(1, sim.P2.JuggleHits);
         Assert.Equal(FighterStateId.AirHitstun, sim.P2.State);
 
         DamageAndReactionHelper.ApplyHit(ref sim.P1, ref sim.P2, ms, ms, 1, 50, 10, 24, 8, 0, 0, 10,
-            new FixedVec2(FixedInt.Zero, FixedInt.FromInt(3)), launch: true, isUnblockable: false, isParryable: true);
+            new FixedVec2(FixedInt.Zero, FixedInt.FromInt(3)), launch: true, isUnblockable: false, isParryable: true,
+            ref sim.Events, emitEvents: true, currentTick: 0);
         Assert.Equal(2, sim.P2.JuggleHits);
         Assert.True(sim.P2.HitstunFrames < firstHitstun);
 

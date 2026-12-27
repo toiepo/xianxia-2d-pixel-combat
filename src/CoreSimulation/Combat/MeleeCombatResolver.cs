@@ -1,4 +1,5 @@
 using CoreSimulation.Data.Models;
+using CoreSimulation.Events;
 using CoreSimulation.Math;
 
 namespace CoreSimulation.Combat;
@@ -58,7 +59,10 @@ public static class MeleeCombatResolver
     public static ClashResult ResolveMeleeClash(
         ref FighterState p1,
         ref FighterState p2,
-        MovesetData moveset)
+        MovesetData moveset,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick)
     {
         if (p1.State != FighterStateId.Move || p2.State != FighterStateId.Move)
             return ClashResult.None;
@@ -75,6 +79,19 @@ public static class MeleeCombatResolver
             int dir = p1.Position.X <= p2.Position.X ? -1 : 1;
             EnterClash(ref p1, ClashPushbackX * dir);
             EnterClash(ref p2, ClashPushbackX * -dir);
+            if (emitEvents)
+            {
+                events.TryAdd(new SimulationEvent
+                {
+                    Type = SimulationEventType.Clash,
+                    Tick = currentTick,
+                    ActorIndex = p1.PlayerIndex,
+                    TargetIndex = p2.PlayerIndex,
+                    X = (p1.Position.X + p2.Position.X) / 2,
+                    Y = (p1.Position.Y + p2.Position.Y) / 2 + FixedInt.One,
+                    DurationFrames = ClashHitstopFrames
+                });
+            }
             return ClashResult.BothClashed;
         }
 
@@ -98,11 +115,14 @@ public static class MeleeCombatResolver
         ref FighterState p2,
         CharacterStatsData statsData,
         MovesetData moveset,
-        CombatMode mode)
+        CombatMode mode,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick)
     {
         var modeStats = statsData.GetStats(mode);
-        TryApplyHit(ref p1, ref p2, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode);
-        TryApplyHit(ref p2, ref p1, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode);
+        TryApplyHit(ref p1, ref p2, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
+        TryApplyHit(ref p2, ref p1, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
     }
 
     private static bool ActiveHitboxesOverlap(
@@ -145,7 +165,10 @@ public static class MeleeCombatResolver
         in CombatModeStats attackerStats,
         in CombatModeStats defenderStats,
         MovesetData moveset,
-        CombatMode mode)
+        CombatMode mode,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick)
     {
         if (attacker.State != FighterStateId.Move || attacker.HitstopFrames > 0)
             return;
@@ -187,7 +210,8 @@ public static class MeleeCombatResolver
             var outcome = DamageAndReactionHelper.ApplyHit(
                 ref attacker, ref defender, attackerStats, defenderStats, attacker.Facing,
                 baseDamage, moveStats.QiGain, hitstun, blockstun, hitstop, chip, guardDmg,
-                ev.Knockback, ev.Launch, move.IsUnblockable, move.IsParryable);
+                ev.Knockback, ev.Launch, move.IsUnblockable, move.IsParryable,
+                ref events, emitEvents, currentTick);
 
             if (outcome == HitOutcome.Ignored)
                 continue;

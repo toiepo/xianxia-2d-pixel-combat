@@ -1,4 +1,5 @@
 using CoreSimulation.Data.Models;
+using CoreSimulation.Events;
 using CoreSimulation.Input;
 using CoreSimulation.Math;
 
@@ -21,6 +22,9 @@ public static class CombatHFSM
         ref int nextProjectileInstanceId,
         CombatMode mode,
         ref int nextMoveInstanceId,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick,
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
@@ -70,7 +74,8 @@ public static class CombatHFSM
 
             case FighterStateId.Move:
                 StepMove(ref fighter, input, arena, statsData.Pushbox, stats, moveset, projectilesCatalog,
-                    ref projectiles, ref nextProjectileInstanceId, mode, ref nextMoveInstanceId, out triggeredSuperFreeze);
+                    ref projectiles, ref nextProjectileInstanceId, mode, ref nextMoveInstanceId,
+                    ref events, emitEvents, currentTick, out triggeredSuperFreeze);
                 break;
 
             case FighterStateId.Idle or FighterStateId.Run or FighterStateId.JumpUp or FighterStateId.Fall:
@@ -113,6 +118,9 @@ public static class CombatHFSM
         ref int nextProjectileInstanceId,
         CombatMode mode,
         ref int nextMoveInstanceId,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick,
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
@@ -138,7 +146,8 @@ public static class CombatHFSM
             return;
         }
 
-        ApplyTimelineEvents(ref fighter, move, arena, projectilesCatalog, ref projectiles, ref nextProjectileInstanceId, out triggeredSuperFreeze);
+        ApplyTimelineEvents(ref fighter, move, arena, projectilesCatalog, ref projectiles, ref nextProjectileInstanceId,
+            ref events, emitEvents, currentTick, out triggeredSuperFreeze);
         CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: false);
     }
 
@@ -240,8 +249,8 @@ public static class CombatHFSM
         CombatMode mode,
         ref int nextMoveInstanceId)
     {
-        var cancel = fighter.ContactFlags.HasFlag(MoveContactFlags.Hit) ? currentMove.CancelRules.OnHit
-            : fighter.ContactFlags.HasFlag(MoveContactFlags.Blocked) ? currentMove.CancelRules.OnBlock
+        var cancel = (fighter.ContactFlags & MoveContactFlags.Hit) != 0 ? currentMove.CancelRules.OnHit
+            : (fighter.ContactFlags & MoveContactFlags.Blocked) != 0 ? currentMove.CancelRules.OnBlock
             : currentMove.CancelRules.OnWhiff;
         if (cancel is null || fighter.StateFrame < cancel.WindowStart)
             return false;
@@ -315,6 +324,9 @@ public static class CombatHFSM
         ProjectileCatalogData projectilesCatalog,
         ref ProjectilePool projectiles,
         ref int nextProjectileInstanceId,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick,
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
@@ -337,9 +349,50 @@ public static class CombatHFSM
                         projectilesCatalog, ev.AssetId, ev.SpawnAnchor, ev.OffsetX, ev.OffsetY);
                     break;
 
+                case TimelineEventType.Vfx when fighter.StateFrame == ev.Frame && emitEvents:
+                    events.TryAdd(new SimulationEvent
+                    {
+                        Type = SimulationEventType.Vfx,
+                        Tick = currentTick,
+                        ActorIndex = fighter.PlayerIndex,
+                        TargetIndex = -1,
+                        AssetId = ev.AssetId,
+                        X = fighter.Position.X + ev.OffsetX * fighter.Facing,
+                        Y = fighter.Position.Y + ev.OffsetY
+                    });
+                    break;
+
+                case TimelineEventType.Sfx when fighter.StateFrame == ev.Frame && emitEvents:
+                    events.TryAdd(new SimulationEvent
+                    {
+                        Type = SimulationEventType.Sfx,
+                        Tick = currentTick,
+                        ActorIndex = fighter.PlayerIndex,
+                        TargetIndex = -1,
+                        AssetId = ev.AssetId,
+                        X = fighter.Position.X,
+                        Y = fighter.Position.Y
+                    });
+                    break;
+
                 case TimelineEventType.SuperFreeze when fighter.StateFrame == ev.Frame && !fighter.SuperFreezeTriggered:
                     fighter.SuperFreezeTriggered = true;
                     triggeredSuperFreeze = ev.DurationFrames;
+                    if (emitEvents)
+                    {
+                        events.TryAdd(new SimulationEvent
+                        {
+                            Type = SimulationEventType.SuperFreeze,
+                            Tick = currentTick,
+                            ActorIndex = fighter.PlayerIndex,
+                            TargetIndex = -1,
+                            AssetId = ev.AssetId,
+                            X = fighter.Position.X,
+                            Y = fighter.Position.Y,
+                            Value = ev.CameraZoom.Raw,
+                            DurationFrames = ev.DurationFrames
+                        });
+                    }
                     break;
             }
         }

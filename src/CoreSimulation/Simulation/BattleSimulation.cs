@@ -1,6 +1,7 @@
 using CoreSimulation.Combat;
 using CoreSimulation.Data;
 using CoreSimulation.Data.Models;
+using CoreSimulation.Events;
 using CoreSimulation.Input;
 using CoreSimulation.Math;
 
@@ -45,10 +46,12 @@ public readonly struct ProjectileDebugView
 
 /// <summary>
 /// Headless 60Hz combat simulation loop (pure C#, zero Godot dependencies, zero-alloc tick path).
+/// Supports GameStateSnapshot Save/Load, explicit FNV-1a StateHash, and EventBuffer suppression for Rollback.
 /// </summary>
 public sealed class BattleSimulation
 {
     public const int DefaultRoundTimerFrames = 90 * FixedInt.TickRate; // 90 seconds
+    public const uint DefaultRngSeed = 0x9E3779B9u;
 
     public ArenaData Arena { get; private set; }
     public CharacterStatsData Stats { get; private set; }
@@ -60,12 +63,16 @@ public sealed class BattleSimulation
     public FighterState P1;
     public FighterState P2;
     public ProjectilePool Projectiles;
+    public SimulationEventBuffer Events;
+
     public int Tick { get; private set; }
     public int SuperFreezeFrames { get; private set; }
     public int RoundTimerFrames { get; private set; }
+    public uint RngState { get; private set; }
 
     private int _nextMoveInstanceId = 1;
     private int _nextProjectileInstanceId = 1;
+    private readonly uint _initialRngSeed;
 
     public BattleSimulation(
         ArenaData arena,
@@ -73,7 +80,8 @@ public sealed class BattleSimulation
         MovesetData moveset,
         StringIdRegistry registry,
         CombatMode mode = CombatMode.Pvp,
-        ProjectileCatalogData? projectileCatalog = null)
+        ProjectileCatalogData? projectileCatalog = null,
+        uint rngSeed = DefaultRngSeed)
     {
         Arena = arena;
         Stats = stats;
@@ -81,6 +89,7 @@ public sealed class BattleSimulation
         ProjectileCatalog = projectileCatalog ?? ProjectileCatalogData.Empty;
         Registry = registry;
         Mode = mode;
+        _initialRngSeed = rngSeed == 0 ? DefaultRngSeed : rngSeed;
         Reset();
     }
 
@@ -89,17 +98,31 @@ public sealed class BattleSimulation
         Tick = 0;
         SuperFreezeFrames = 0;
         RoundTimerFrames = DefaultRoundTimerFrames;
+        RngState = _initialRngSeed;
         _nextMoveInstanceId = 1;
         _nextProjectileInstanceId = 1;
         Projectiles.Clear();
+        Events.Clear();
 
         var modeStats = Stats.GetStats(Mode);
         P1 = CreateFighter(0, Arena.SpawnP1, modeStats);
         P2 = CreateFighter(1, Arena.SpawnP2, modeStats);
     }
 
-    public void Step(in InputFrame p1Input, in InputFrame p2Input)
+    /// <summary>Deterministic xorshift32 PRNG included in GameStateSnapshot.</summary>
+    public uint NextRng()
     {
+        uint x = RngState;
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        RngState = x == 0 ? DefaultRngSeed : x;
+        return RngState;
+    }
+
+    public void Step(in InputFrame p1Input, in InputFrame p2Input, bool emitEvents = true)
+    {
+        Events.Clear();
         Tick++;
 
         // Super Freeze halts both fighters, projectiles, cooldowns, and round timer.
@@ -115,8 +138,10 @@ public sealed class BattleSimulation
         if (RoundTimerFrames > 0)
             RoundTimerFrames--;
 
-        CombatHFSM.Step(ref P1, p1Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles, ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, out int sf1);
-        CombatHFSM.Step(ref P2, p2Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles, ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, out int sf2);
+        CombatHFSM.Step(ref P1, p1Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
+            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf1);
+        CombatHFSM.Step(ref P2, p2Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
+            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf2);
 
         int maxSf = System.Math.Max(sf1, sf2);
         if (maxSf > 0)
@@ -126,11 +151,44 @@ public sealed class BattleSimulation
         CharacterMotor.EnforceMaxSeparation(ref P1, ref P2, Arena, Stats.Pushbox);
 
         // Melee Clash MUST run BEFORE Melee Hitbox vs Hurtbox damage resolution.
-        var clash = MeleeCombatResolver.ResolveMeleeClash(ref P1, ref P2, Moveset);
+        var clash = MeleeCombatResolver.ResolveMeleeClash(ref P1, ref P2, Moveset, ref Events, emitEvents, Tick);
         if (clash != ClashResult.BothClashed)
-            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Stats, Moveset, Mode);
+            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Stats, Moveset, Mode, ref Events, emitEvents, Tick);
 
-        ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode);
+        ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode, ref Events, emitEvents, Tick);
+    }
+
+    public GameStateSnapshot SaveSnapshot() => new()
+    {
+        SimulationTick = Tick,
+        RoundTimerFrames = RoundTimerFrames,
+        SuperFreezeFrames = SuperFreezeFrames,
+        RngState = RngState,
+        MoveInstanceCounter = _nextMoveInstanceId,
+        ProjectileInstanceCounter = _nextProjectileInstanceId,
+        P1 = P1,
+        P2 = P2,
+        Projectiles = Projectiles
+    };
+
+    public void LoadSnapshot(in GameStateSnapshot snapshot)
+    {
+        Tick = snapshot.SimulationTick;
+        RoundTimerFrames = snapshot.RoundTimerFrames;
+        SuperFreezeFrames = snapshot.SuperFreezeFrames;
+        RngState = snapshot.RngState;
+        _nextMoveInstanceId = snapshot.MoveInstanceCounter;
+        _nextProjectileInstanceId = snapshot.ProjectileInstanceCounter;
+        P1 = snapshot.P1;
+        P2 = snapshot.P2;
+        Projectiles = snapshot.Projectiles;
+        Events.Clear();
+    }
+
+    public ulong ComputeStateHash()
+    {
+        var snapshot = SaveSnapshot();
+        return StateHasher.Compute(in snapshot);
     }
 
     public void HotReload(ArenaData arena, CharacterStatsData stats, MovesetData moveset, ProjectileCatalogData? projectileCatalog = null)

@@ -102,4 +102,8 @@ public struct InputBuffer
                 _entries[i].Pressed &= clearMask;
         }
     }
+
+    public readonly int WriteIndex => _writeIndex;
+
+    public readonly BufferedInputEntry GetEntry(int index) => _entries[index];
 }

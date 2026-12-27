@@ -70,6 +70,10 @@ public struct HitRecordBuffer
         if (_count < Capacity) _count++;
     }
 
+    public readonly int WriteIndex => _writeIndex;
+    public readonly int Count => _count;
+    public readonly HitRecord GetItem(int index) => _items[index];
+
     public void Clear()
     {
         for (int i = 0; i < Capacity; i++)
@@ -141,6 +145,8 @@ public struct CooldownTable
             }
         }
     }
+
+    public readonly CooldownEntry GetEntry(int index) => _entries[index];
 
     public void Clear()
     {

@@ -1,4 +1,5 @@
 using CoreSimulation.Data.Models;
+using CoreSimulation.Events;
 using CoreSimulation.Math;
 
 namespace CoreSimulation.Combat;
@@ -46,7 +47,11 @@ public static class DamageAndReactionHelper
         FixedVec2 knockback,
         bool launch,
         bool isUnblockable,
-        bool isParryable)
+        bool isParryable,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick,
+        ushort hitSfxId = 0)
     {
         if (defender.IsInvulnerable)
             return HitOutcome.Ignored;
@@ -61,6 +66,20 @@ public static class DamageAndReactionHelper
             defender.Velocity = FixedVec2.Zero;
             attacker.HitstopFrames = System.Math.Max(attacker.HitstopFrames, 4);
             defender.HitstopFrames = System.Math.Max(defender.HitstopFrames, 4);
+
+            if (emitEvents)
+            {
+                events.TryAdd(new SimulationEvent
+                {
+                    Type = SimulationEventType.Parry,
+                    Tick = currentTick,
+                    ActorIndex = defender.PlayerIndex,
+                    TargetIndex = attacker.PlayerIndex,
+                    X = defender.Position.X,
+                    Y = defender.Position.Y + FixedInt.One,
+                    DurationFrames = 4
+                });
+            }
             return HitOutcome.Parried;
         }
 
@@ -74,7 +93,8 @@ public static class DamageAndReactionHelper
             defender.HitstopFrames = hitstopFrames;
             defender.Velocity = new FixedVec2(knockback.X * hitFacing, FixedInt.Zero);
 
-            if (defender.GuardHp <= FixedInt.Zero)
+            bool broke = defender.GuardHp <= FixedInt.Zero;
+            if (broke)
             {
                 defender.GuardHp = FixedInt.Zero;
                 defender.State = FighterStateId.GuardBreak;
@@ -87,6 +107,34 @@ public static class DamageAndReactionHelper
                 defender.State = FighterStateId.Blockstun;
                 defender.StateFrame = 0;
                 defender.BlockstunFrames = blockstunFrames;
+            }
+
+            if (emitEvents)
+            {
+                events.TryAdd(new SimulationEvent
+                {
+                    Type = SimulationEventType.Block,
+                    Tick = currentTick,
+                    ActorIndex = attacker.PlayerIndex,
+                    TargetIndex = defender.PlayerIndex,
+                    X = defender.Position.X,
+                    Y = defender.Position.Y + FixedInt.One,
+                    Value = chipDamage,
+                    DurationFrames = hitstopFrames
+                });
+                if (broke)
+                {
+                    events.TryAdd(new SimulationEvent
+                    {
+                        Type = SimulationEventType.GuardBreak,
+                        Tick = currentTick,
+                        ActorIndex = attacker.PlayerIndex,
+                        TargetIndex = defender.PlayerIndex,
+                        X = defender.Position.X,
+                        Y = defender.Position.Y + FixedInt.One,
+                        DurationFrames = defenderStats.GuardBreakStunFrames
+                    });
+                }
             }
 
             return HitOutcome.Blocked;
@@ -127,6 +175,22 @@ public static class DamageAndReactionHelper
             defender.State = FighterStateId.Hitstun;
             defender.HitstunFrames = hitstunFrames;
             defender.Velocity = new FixedVec2(kbX, FixedInt.Zero);
+        }
+
+        if (emitEvents)
+        {
+            events.TryAdd(new SimulationEvent
+            {
+                Type = SimulationEventType.Hit,
+                Tick = currentTick,
+                ActorIndex = attacker.PlayerIndex,
+                TargetIndex = defender.PlayerIndex,
+                AssetId = hitSfxId,
+                X = defender.Position.X,
+                Y = defender.Position.Y + FixedInt.One,
+                Value = finalDamage,
+                DurationFrames = hitstopFrames
+            });
         }
 
         return HitOutcome.Hit;

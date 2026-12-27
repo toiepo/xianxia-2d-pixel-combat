@@ -1,4 +1,5 @@
 using CoreSimulation.Data.Models;
+using CoreSimulation.Events;
 using CoreSimulation.Math;
 
 namespace CoreSimulation.Combat;
@@ -61,7 +62,10 @@ public static class ProjectileSystem
         ArenaData arena,
         CharacterStatsData statsData,
         ProjectileCatalogData catalog,
-        CombatMode mode)
+        CombatMode mode,
+        ref SimulationEventBuffer events,
+        bool emitEvents,
+        int currentTick)
     {
         var modeStats = statsData.GetStats(mode);
 
@@ -147,7 +151,11 @@ public static class ProjectileSystem
                         def.Knockback,
                         launch: def.Knockback.Y > FixedInt.Zero && def.Behavior == ProjectileBehavior.StationaryAoe,
                         def.IsUnblockable,
-                        def.IsParryable);
+                        def.IsParryable,
+                        ref events,
+                        emitEvents,
+                        currentTick,
+                        def.SfxId);
 
                     if (outcome == HitOutcome.Parried && def.ParryReflects)
                     {
