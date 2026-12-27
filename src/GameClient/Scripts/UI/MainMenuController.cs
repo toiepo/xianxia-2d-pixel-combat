@@ -24,6 +24,7 @@ public partial class MainMenuController : Node2D
     private SettingsPanelView _settingsPanel = null!;
     private float _camTime;
 
+    private Button _btnCharToggle = null!;
     private Button _btnBoss = null!;
     private Button _btnAiEasy = null!;
 
@@ -141,6 +142,8 @@ public partial class MainMenuController : Node2D
         _mainPanel.AddThemeConstantOverride("separation", 3);
         cardBody.AddChild(_mainPanel);
 
+        _btnCharToggle = AddMenuButton(_mainPanel, "", ToggleCharacter);
+        RefreshCharButton();
         _btnBoss = AddMenuButton(_mainPanel, "Đấu Boss (PvE 2-Phase)", () => LaunchBattle(BattleMode.PvEBoss, vsAi: false, "boss_phase_1"));
         AddMenuButton(_mainPanel, "Đấu Máy (vs AI)", ShowAiPanel);
         AddMenuButton(_mainPanel, "Đối Kháng 2 Người (Local PvP)", () => LaunchBattle(BattleMode.PvPLocal, vsAi: false, "normal"));
@@ -167,6 +170,20 @@ public partial class MainMenuController : Node2D
         _settingsPanel.SafeAreaToggled += on => _safeArea.SetSimulate20x9(on);
         _settingsPanel.BackRequested += ShowMainPanel;
         frame.AddChild(_settingsPanel);
+    }
+
+    private void ToggleCharacter()
+    {
+        var cfg = GameSessionConfig.GetOrCreateFallback();
+        cfg.SelectedCharacterId = cfg.SelectedCharacterId == "dark_sword_01" ? "sword_cultivator_01" : "dark_sword_01";
+        RefreshCharButton();
+    }
+
+    private void RefreshCharButton()
+    {
+        var cfg = GameSessionConfig.GetOrCreateFallback();
+        string label = cfg.SelectedCharacterId == "dark_sword_01" ? "Hắc Kiếm Tu" : "Thanh Vân Kiếm Tu";
+        _btnCharToggle.Text = $"Nhân vật: {label} (⇄)";
     }
 
     private void ShowMainPanel()

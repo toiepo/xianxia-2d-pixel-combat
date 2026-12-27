@@ -466,6 +466,17 @@ public partial class BattleGreyboxController : Node2D
     private void SyncBossPalette()
     {
         if (_sim is null) return;
+        var cfg = GameSessionConfig.GetOrCreateFallback();
+        if (cfg.SelectedCharacterId == "dark_sword_01")
+        {
+            _p1Sprite.ApplyPaletteOverride(new PaletteTintData(110, 62, 168, 720, 175, 130, 255));
+        }
+        else
+        {
+            if (_charSheet is not null && _animManifest is not null)
+                _p1Sprite.ConfigureVisuals(_charSheet, _animManifest, isP2: false);
+        }
+
         if (_sim.Match.BattleMode == BattleMode.PvEBoss && _bossConfig is not null)
             _p2Sprite.ApplyPaletteOverride(_sim.Match.BossPhase >= 2 ? _bossConfig.Phase2Palette : _bossConfig.Phase1Palette);
         else
@@ -474,8 +485,14 @@ public partial class BattleGreyboxController : Node2D
 
     private string ReloadAnimationAssets(MovesetData moveset)
     {
-        string charDir = Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01");
-        string sheetPath = Path.Combine(charDir, "visual_pack", "sword_cultivator_01.png");
+        string charId = GameSessionConfig.GetOrCreateFallback().SelectedCharacterId;
+        string charDir = Path.Combine(_assetsRoot, "Characters", charId);
+        string sheetPath = Path.Combine(charDir, "visual_pack", $"{charId}.png");
+        if (!File.Exists(sheetPath))
+        {
+            charDir = Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01");
+            sheetPath = Path.Combine(charDir, "visual_pack", "sword_cultivator_01.png");
+        }
         if (!File.Exists(sheetPath)) return "sprite sheet missing";
 
         var img = new Image();
@@ -493,9 +510,10 @@ public partial class BattleGreyboxController : Node2D
     }
 
     private string ResolveAssetsRoot() => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
+    private string GetCharDir() => Path.Combine(_assetsRoot, "Characters", GameSessionConfig.GetOrCreateFallback().SelectedCharacterId);
     private string GetArenaPath() => Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01", "arena.json");
-    private string GetStatsPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "stats.json");
-    private string GetMovesetPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "moveset.json");
-    private string GetProjectilesPath() => Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01", "projectiles.json");
+    private string GetStatsPath() => Path.Combine(GetCharDir(), "stats.json");
+    private string GetMovesetPath() => Path.Combine(GetCharDir(), "moveset.json");
+    private string GetProjectilesPath() => Path.Combine(GetCharDir(), "projectiles.json");
     private string GetAiProfilesPath() => Path.Combine(_assetsRoot, "Data", "ai_profiles.json");
 }

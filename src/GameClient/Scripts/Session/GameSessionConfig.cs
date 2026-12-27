@@ -11,6 +11,7 @@ public partial class GameSessionConfig : Node
 {
     public static GameSessionConfig Instance { get; private set; } = null!;
 
+    public string SelectedCharacterId { get; set; } = "sword_cultivator_01";
     public BattleMode SelectedBattleMode { get; set; } = BattleMode.PvPLocal;
     public bool VsAiEnabled { get; set; } = false;
     public string AiDifficulty { get; set; } = "normal";
