@@ -73,6 +73,8 @@ public sealed class BattleSimulation
     public ushort P1AiProfileId { get; set; }
     public ushort P2AiProfileId { get; set; }
     public DummyMode TrainingDummyMode { get; set; } = DummyMode.Stand;
+    public bool TrainingAutoRegen { get; set; } = true;
+    public bool TrainingAlwaysMaxQi { get; set; } = false;
 
     public FighterState P1;
     public FighterState P2;
@@ -260,7 +262,59 @@ public sealed class BattleSimulation
         ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode, ref Events, emitEvents, Tick, p2DmgMult);
 
         MatchFlowController.CheckBossPhaseTransition(ref Match, ref P1, ref P2, ref _superFreezeFrames, Arena, Stats.Pushbox, BossConfig, ref Events, emitEvents, Tick);
-        MatchFlowController.CheckCombatEndOrTraining(ref Match, ref P1, ref P2, RoundTimerFrames, ref Events, emitEvents, Tick);
+        MatchFlowController.CheckCombatEndOrTraining(ref Match, ref P1, ref P2, RoundTimerFrames, ref Events, emitEvents, Tick, TrainingAutoRegen, TrainingAlwaysMaxQi);
+    }
+
+    /// <summary>Cleanly repositions fighters for Training Room resets without breaking determinism.</summary>
+    public void ResetTrainingPositions(TrainingResetPreset preset)
+    {
+        var ms = Stats.GetStats(Mode);
+        var halfW = Stats.Pushbox.Width / 2;
+        var margin = FixedInt.FromDecimal(0.3m);
+        var spacing = FixedInt.FromDecimal(2.6m);
+
+        var p1Spawn = Arena.SpawnP1;
+        var p2Spawn = Arena.SpawnP2;
+        if (preset == TrainingResetPreset.LeftCorner)
+        {
+            var p2X = Arena.Bounds.LeftX + halfW + margin;
+            p2Spawn = new SpawnPoint(new FixedVec2(p2X, Arena.Bounds.FloorY), 1);
+            p1Spawn = new SpawnPoint(new FixedVec2(p2X + spacing, Arena.Bounds.FloorY), -1);
+        }
+        else if (preset == TrainingResetPreset.RightCorner)
+        {
+            var p2X = Arena.Bounds.RightX - halfW - margin;
+            p2Spawn = new SpawnPoint(new FixedVec2(p2X, Arena.Bounds.FloorY), -1);
+            p1Spawn = new SpawnPoint(new FixedVec2(p2X - spacing, Arena.Bounds.FloorY), 1);
+        }
+
+        MatchFlowController.ResetFighterForRound(ref P1, 0, in p1Spawn, in ms, 0, TrainingAlwaysMaxQi ? ms.MaxQi : P1.Qi);
+        MatchFlowController.ResetFighterForRound(ref P2, 1, in p2Spawn, in ms, 0, P2.Qi);
+        Projectiles.Clear();
+        Events.Clear();
+        AiP1 = default;
+        AiP2 = default;
+        _superFreezeFrames = 0;
+        Match.TrainingIdleTicksP1 = 0;
+        Match.TrainingIdleTicksP2 = 0;
+    }
+
+    /// <summary>Returns P1 frame advantage over P2 (positive = P1 acts first, negative = P2 acts first).</summary>
+    public int GetFrameAdvantage()
+        => GetRemainingRecovery(in P2) - GetRemainingRecovery(in P1);
+
+    private int GetRemainingRecovery(in FighterState f)
+    {
+        return f.State switch
+        {
+            FighterStateId.Hitstun or FighterStateId.AirHitstun => System.Math.Max(0, f.HitstunFrames) + System.Math.Max(0, f.HitstopFrames),
+            FighterStateId.Blockstun => System.Math.Max(0, f.BlockstunFrames) + System.Math.Max(0, f.HitstopFrames),
+            FighterStateId.GuardBreak => System.Math.Max(0, f.GuardBreakFrames) + System.Math.Max(0, f.HitstopFrames),
+            FighterStateId.ParryWhiff => System.Math.Max(0, f.ParryTimer),
+            FighterStateId.Move when Moveset.TryGetMove(f.CurrentMoveId, out var m) && m is not null
+                => System.Math.Max(0, m.TotalFrames - f.StateFrame) + System.Math.Max(0, f.HitstopFrames),
+            _ => 0
+        };
     }
 
     public GameStateSnapshot SaveSnapshot() => new()

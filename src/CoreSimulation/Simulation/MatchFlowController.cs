@@ -228,12 +228,16 @@ public static class MatchFlowController
         int roundTimerFrames,
         ref SimulationEventBuffer events,
         bool emitEvents,
-        int currentTick)
+        int currentTick,
+        bool trainingAutoRegen = true,
+        bool trainingAlwaysMaxQi = false)
     {
         if (match.BattleMode == BattleMode.Training)
         {
-            UpdateTrainingAutoRegen(ref p1, ref match.TrainingIdleTicksP1);
-            UpdateTrainingAutoRegen(ref p2, ref match.TrainingIdleTicksP2);
+            if (trainingAlwaysMaxQi)
+                p1.Qi = p1.MaxQi;
+            UpdateTrainingAutoRegen(ref p1, ref match.TrainingIdleTicksP1, trainingAutoRegen);
+            UpdateTrainingAutoRegen(ref p2, ref match.TrainingIdleTicksP2, trainingAutoRegen);
             return;
         }
 
@@ -318,9 +322,14 @@ public static class MatchFlowController
         f.Velocity = new FixedVec2(FixedInt.Zero, f.IsGrounded ? FixedInt.Zero : f.Velocity.Y);
     }
 
-    private static void UpdateTrainingAutoRegen(ref FighterState f, ref int idleTicks)
+    private static void UpdateTrainingAutoRegen(ref FighterState f, ref int idleTicks, bool autoRegen)
     {
         if (f.Hp <= 0) f.Hp = 1;
+        if (!autoRegen)
+        {
+            idleTicks = 0;
+            return;
+        }
         bool inDistress = f.State is FighterStateId.Hitstun or FighterStateId.AirHitstun
             or FighterStateId.Knockdown or FighterStateId.Blockstun or FighterStateId.GuardBreak;
         if (inDistress)

@@ -32,9 +32,11 @@ public partial class VfxQualityController : Node
         ApplyQuality();
     }
 
-    public void ToggleQuality()
+    public void ToggleQuality() => SetQuality(!IsHighQuality);
+
+    public void SetQuality(bool isHigh)
     {
-        IsHighQuality = !IsHighQuality;
+        IsHighQuality = isHigh;
         ApplyQuality();
     }
 

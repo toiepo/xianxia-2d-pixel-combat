@@ -1,25 +1,34 @@
 shader_type canvas_item;
 
 // Master Character Shader (Mobile-ready, no Normal Map required)
-// Supports: Hit Flash, Palette Swap with swap_tolerance + fallback tint, and simple Rim Light.
+// Supports: Hit Flash, HSV Teal/Cyan Robe Palette Swap (preserving skin/gold/hair), and simple Rim Light.
 
 uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 uniform bool enable_palette_swap = false;
-uniform float swap_tolerance : hint_range(0.01, 0.6) = 0.12;
-uniform vec4 src_color_0 : source_color = vec4(0.1216, 0.3059, 0.4745, 1.0); // #1F4E79
-uniform vec4 dst_color_0 : source_color = vec4(0.4745, 0.1216, 0.1804, 1.0); // #791F2E
-uniform vec4 src_color_1 : source_color = vec4(0.2314, 0.5098, 0.7686, 1.0); // #3B82C4
-uniform vec4 dst_color_1 : source_color = vec4(0.7686, 0.2314, 0.3059, 1.0); // #C43B4E
-uniform vec4 src_color_2 : source_color = vec4(0.5608, 0.8275, 1.0000, 1.0); // #8FD3FF
-uniform vec4 dst_color_2 : source_color = vec4(1.0000, 0.6824, 0.3608, 1.0); // #FFAE5C
-
-uniform vec4 fallback_tint : source_color = vec4(1.0, 1.0, 1.0, 1.0);
-uniform float fallback_tint_strength : hint_range(0.0, 1.0) = 0.0;
+uniform float target_hue : hint_range(0.0, 1.0) = 0.98;
+uniform float target_sat_mult : hint_range(0.0, 2.0) = 1.08;
+uniform float target_val_mult : hint_range(0.0, 2.0) = 0.88;
+uniform float robe_swap_strength : hint_range(0.0, 1.0) = 0.95;
 
 uniform vec4 rim_color : source_color = vec4(0.55, 0.88, 1.0, 1.0);
 uniform float rim_strength : hint_range(0.0, 2.0) = 0.45;
+
+vec3 rgb2hsv(vec3 c) {
+    vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
+    vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
+    vec4 q = mix(vec4(p.xyw, c.r), vec4(c.r, p.yzx), step(p.x, c.r));
+    float d = q.x - min(q.w, q.y);
+    float e = 1.0e-10;
+    return vec3(abs(q.z + (q.w - q.y) / (6.0 * d + e)), d / (q.x + e), q.x);
+}
+
+vec3 hsv2rgb(vec3 c) {
+    vec4 K = vec4(1.0, 2.0 / 3.0, 1.0 / 3.0, 3.0);
+    vec3 p = abs(fract(c.xxx + K.xyz) * 6.0 - K.www);
+    return c.z * mix(K.xxx, clamp(p - K.xxx, 0.0, 1.0), c.y);
+}
 
 void fragment() {
     vec4 tex = texture(TEXTURE, UV);
@@ -27,19 +36,20 @@ void fragment() {
 
     if (tex.a > 0.05) {
         if (enable_palette_swap) {
-            bool swapped = false;
-            if (distance(col, src_color_0.rgb) < swap_tolerance) {
-                col = dst_color_0.rgb;
-                swapped = true;
-            } else if (distance(col, src_color_1.rgb) < swap_tolerance) {
-                col = dst_color_1.rgb;
-                swapped = true;
-            } else if (distance(col, src_color_2.rgb) < swap_tolerance) {
-                col = dst_color_2.rgb;
-                swapped = true;
-            }
-            if (!swapped && fallback_tint_strength > 0.001) {
-                col = mix(col, col * fallback_tint.rgb, fallback_tint_strength);
+            vec3 hsv = rgb2hsv(col);
+            // Smoothly mask teal/cyan robes (H ~0.40..0.65), excluding skin, gold trim, black hair & dark outlines.
+            float h_mask = smoothstep(0.38, 0.43, hsv.x) * (1.0 - smoothstep(0.62, 0.68, hsv.x));
+            float s_mask = smoothstep(0.14, 0.24, hsv.y);
+            float v_mask = smoothstep(0.12, 0.20, hsv.z);
+            float mask = h_mask * s_mask * v_mask;
+
+            if (mask > 0.001) {
+                vec3 swapped = hsv2rgb(vec3(
+                    target_hue,
+                    clamp(hsv.y * target_sat_mult, 0.0, 1.0),
+                    clamp(hsv.z * target_val_mult, 0.0, 1.0)
+                ));
+                col = mix(col, swapped, mask * robe_swap_strength);
             }
         }
 

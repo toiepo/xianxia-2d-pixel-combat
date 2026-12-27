@@ -25,6 +25,13 @@ public enum DummyMode : byte
     AiControlled = 4
 }
 
+public enum TrainingResetPreset : byte
+{
+    Center = 0,
+    LeftCorner = 1,
+    RightCorner = 2
+}
+
 /// <summary>
 /// Pure value-type match flow state included in GameStateSnapshot and FNV-1a StateHasher.
 /// </summary>

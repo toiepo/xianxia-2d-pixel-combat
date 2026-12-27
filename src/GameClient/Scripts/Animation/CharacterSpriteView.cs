@@ -42,28 +42,39 @@ public partial class CharacterSpriteView : Node2D
         _sprite.Offset = new Vector2(-manifest.Pivot.X, -manifest.Pivot.Y);
         _sprite.Scale = new Vector2(manifest.RenderScale, manifest.RenderScale);
 
-        _material.SetShaderParameter("enable_palette_swap", isP2);
-        _material.SetShaderParameter("swap_tolerance", 0.14f);
-        _material.SetShaderParameter("rim_color", isP2 ? new Color(1.0f, 0.5f, 0.45f) : new Color(0.55f, 0.88f, 1.0f));
-        _material.SetShaderParameter("rim_strength", 0.55f);
-        _material.SetShaderParameter("fallback_tint", new Color(1.0f, 0.72f, 0.72f));
-        _material.SetShaderParameter("fallback_tint_strength", isP2 ? 0.38f : 0.0f);
+        _material.SetShaderParameter("rim_strength", 0.50f);
+        if (isP2)
+            RestoreDefaultP2Palette();
+        else
+        {
+            _material.SetShaderParameter("enable_palette_swap", false);
+            _material.SetShaderParameter("rim_color", new Color(0.55f, 0.88f, 1.0f));
+        }
     }
 
     public void ApplyPaletteOverride(CoreSimulation.Data.Models.PaletteTintData palette)
     {
-        _material.SetShaderParameter("enable_palette_swap", false);
-        _material.SetShaderParameter("fallback_tint", new Color(palette.R / 255f, palette.G / 255f, palette.B / 255f));
-        _material.SetShaderParameter("fallback_tint_strength", palette.StrengthPermille / 1000f);
+        var c = new Color(palette.R / 255f, palette.G / 255f, palette.B / 255f);
+        float satMult = Mathf.Clamp(0.95f + palette.StrengthPermille / 1800f, 1.0f, 1.45f);
+        float valMult = Mathf.Clamp(c.V * 1.15f, 0.55f, 1.05f);
+        float swapStrength = Mathf.Clamp(palette.StrengthPermille / 600f, 0.75f, 1.0f);
+
+        _material.SetShaderParameter("enable_palette_swap", true);
+        _material.SetShaderParameter("target_hue", c.H);
+        _material.SetShaderParameter("target_sat_mult", satMult);
+        _material.SetShaderParameter("target_val_mult", valMult);
+        _material.SetShaderParameter("robe_swap_strength", swapStrength);
         _material.SetShaderParameter("rim_color", new Color(palette.RimR / 255f, palette.RimG / 255f, palette.RimB / 255f));
     }
 
     public void RestoreDefaultP2Palette()
     {
         _material.SetShaderParameter("enable_palette_swap", true);
+        _material.SetShaderParameter("target_hue", 0.98f);
+        _material.SetShaderParameter("target_sat_mult", 1.08f);
+        _material.SetShaderParameter("target_val_mult", 0.88f);
+        _material.SetShaderParameter("robe_swap_strength", 0.92f);
         _material.SetShaderParameter("rim_color", new Color(1.0f, 0.5f, 0.45f));
-        _material.SetShaderParameter("fallback_tint", new Color(1.0f, 0.72f, 0.72f));
-        _material.SetShaderParameter("fallback_tint_strength", 0.38f);
     }
 
     public void TriggerHitFlash() => _flashTimer = FlashDuration;

@@ -51,15 +51,21 @@ public partial class CutsceneManager : Node
         _dialoguePanel = new PanelContainer
         {
             Visible = false,
-            AnchorLeft = 0.1f, AnchorRight = 0.9f, AnchorTop = 0.72f, AnchorBottom = 0.9f
+            AnchorLeft = 0.03f, AnchorRight = 0.97f,
+            AnchorTop = 1f, AnchorBottom = 1f,
+            OffsetTop = -25f, OffsetBottom = -2f,
+            MouseFilter = Control.MouseFilterEnum.Ignore
         };
+        _dialoguePanel.AddThemeStyleboxOverride("panel", new StyleBoxEmpty());
         _dialogueLabel = new Label
         {
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            AutowrapMode = TextServer.AutowrapMode.WordSmart
+            AutowrapMode = TextServer.AutowrapMode.WordSmart,
+            MouseFilter = Control.MouseFilterEnum.Ignore
         };
-        _dialogueLabel.AddThemeFontSizeOverride("font_size", 10);
+        _dialogueLabel.AddThemeFontSizeOverride("font_size", 8);
+        _dialogueLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.86f, 0.72f));
         _dialoguePanel.AddChild(_dialogueLabel);
         _uiLayer.AddChild(_dialoguePanel);
 
@@ -69,10 +75,13 @@ public partial class CutsceneManager : Node
             AnchorLeft = 0.1f, AnchorRight = 0.9f, AnchorTop = 0.16f, AnchorBottom = 0.3f,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Text = "VẠN KIẾM QUY TÔNG!"
+            Text = "VẠN KIẾM QUY TÔNG!",
+            MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _bannerLabel.AddThemeFontSizeOverride("font_size", 16);
-        _bannerLabel.AddThemeColorOverride("font_color", new Color(2.2f, 1.85f, 0.7f));
+        _bannerLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.80f, 0.36f));
+        _bannerLabel.AddThemeColorOverride("font_outline_color", new Color(0.05f, 0.06f, 0.09f));
+        _bannerLabel.AddThemeConstantOverride("outline_size", 3);
         _uiLayer.AddChild(_bannerLabel);
     }
 
