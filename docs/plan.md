@@ -136,8 +136,8 @@
 {
   "character_id": "sword_cultivator_01",
   "display_name": "Thanh Vân Kiếm Tu",
-  "pushbox": { "offset_x": 0.0, "offset_y": 0.75, "width": 0.8, "height": 1.5 },
-  "default_hurtbox": { "offset_x": 0.0, "offset_y": 0.85, "width": 1.0, "height": 1.7 },
+  "pushbox": { "offset_x": 0.0, "offset_y": 1.45, "width": 1.3, "height": 2.9 },
+  "default_hurtbox": { "offset_x": 0.0, "offset_y": 1.65, "width": 1.6, "height": 3.3 },
   "pve": {
     "max_hp": 1000, "max_qi": 100, "guard_max": 100,
     "move_speed": 6.5, "jump_force": 14.0, "max_jumps": 2, "dash_speed": 18.0,

@@ -3,7 +3,7 @@
     {
       "projectile_id": "sword_wave_01",
       "behavior": "linear",
-      "hitbox": { "offset_x": 0.0, "offset_y": 0.0, "width": 1.1, "height": 1.4 },
+      "hitbox": { "offset_x": 0.0, "offset_y": 0.0, "width": 1.6, "height": 2.0 },
       "speed": { "x": 14.0, "y": 0.0 },
       "gravity": 0.0,
       "startup_frames": 0,
@@ -24,7 +24,7 @@
     {
       "projectile_id": "sword_rain_pillar",
       "behavior": "stationary_aoe",
-      "hitbox": { "offset_x": 0.0, "offset_y": 3.0, "width": 1.8, "height": 6.0 },
+      "hitbox": { "offset_x": 0.0, "offset_y": 3.5, "width": 2.2, "height": 7.0 },
       "speed": { "x": 0.0, "y": 0.0 },
       "gravity": 0.0,
       "startup_frames": 10,

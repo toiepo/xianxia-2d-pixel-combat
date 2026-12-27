@@ -48,7 +48,7 @@ public class ProjectileAndSuperFreezeTests
         {
             // Trigger P2 parry right before sword_wave_01 arrives.
             var p2Input = Idle(t);
-            if (!reflected && sim.Projectiles.Items[0].Active && sim.Projectiles.Items[0].Position.X >= FixedInt.FromDouble(0.4))
+            if (!reflected && sim.Projectiles.Items[0].Active && sim.Projectiles.Items[0].Position.X >= FixedInt.FromDouble(-0.2))
                 p2Input = sim.P2.State == FighterStateId.ParryWindow ? Hold(t, InputButtons.Guard) : Press(t, InputButtons.Guard);
 
             sim.Step(Idle(t), p2Input);
