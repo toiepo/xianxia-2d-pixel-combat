@@ -56,7 +56,7 @@ public partial class ArenaCameraController : Camera2D
 			? Mathf.Clamp(targetX, minCamX, maxCamX)
 			: (bounds.LeftX.ToFloat() + bounds.RightX.ToFloat()) * 0.5f;
 
-		Position = new Vector2(clampedX * PixelsPerUnit, CameraYOffsetPx);
+		Position = new Vector2(Mathf.Round(clampedX * PixelsPerUnit), CameraYOffsetPx);
 
 		float z = Mathf.Lerp(Zoom.X, _targetZoom, Mathf.Clamp(delta * 12f, 0f, 1f));
 		Zoom = new Vector2(z, z);

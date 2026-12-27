@@ -55,14 +55,20 @@ public partial class CloudPavilionStage : Node2D
     public override void _Process(double delta)
     {
         if (!_hasTextures) return;
-        float camX = GetViewport().GetCamera2D()?.GetScreenCenterPosition().X ?? 0f;
-        _skySprite.Position = new Vector2(camX * (1f - SkyScrollX), LayerTopY + LayerHeight * 0.5f);
         float target = _bloodMoonTarget;
         if (Mathf.Abs(_bloodMoonT - target) > 0.001f)
         {
             _bloodMoonT = Mathf.MoveToward(_bloodMoonT, target, (float)delta * 1.4f);
             ApplyBloodMoonTint();
         }
+    }
+
+    public void SyncCameraX(float cameraX)
+    {
+        if (_skySprite is null) return;
+        float snappedCamX = Mathf.Round(cameraX);
+        float skyX = snappedCamX - Mathf.Round(snappedCamX * SkyScrollX);
+        _skySprite.Position = new Vector2(skyX, LayerTopY + LayerHeight * 0.5f);
     }
 
     public void SetArena(ArenaData arena) => _deckLayer.SetArena(arena);

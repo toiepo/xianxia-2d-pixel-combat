@@ -257,6 +257,7 @@ public partial class BattleGreyboxController : Node2D
             else if (_sim.P2.SuperFreezeTriggered && _sim.P2.State == CoreSimulation.Combat.FighterStateId.Move) freezeFocus = _sim.P2.Position;
         }
         _camera.UpdateCamera(_sim.P1.Position, _sim.P2.Position, _sim.Arena.Bounds, dt, freezeFocus);
+        _stage.SyncCameraX(_camera.Position.X);
         _debugRenderer.SetSimulation(_sim);
 
         if (_sim.Match.Phase == MatchPhase.MatchEnd && !_matchEndShown)

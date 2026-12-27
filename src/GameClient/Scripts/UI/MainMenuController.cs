@@ -44,6 +44,7 @@ public partial class MainMenuController : Node2D
         if (arena.Success && arena.Value is not null)
             _stage.SetArena(arena.Value);
         _stage.LoadStageAssets(Path.Combine(assetsRoot, "Stages", "cloud_pavilion_01"));
+        _stage.SyncCameraX(_camera.Position.X);
 
         BuildUi();
 
@@ -61,7 +62,8 @@ public partial class MainMenuController : Node2D
     public override void _Process(double delta)
     {
         _camTime += (float)delta;
-        _camera.Position = new Vector2(Mathf.Sin(_camTime * 0.22f) * 28f, -110f);
+        _camera.Position = new Vector2(Mathf.Round(Mathf.Sin(_camTime * 0.22f) * 28f), -110f);
+        _stage.SyncCameraX(_camera.Position.X);
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
