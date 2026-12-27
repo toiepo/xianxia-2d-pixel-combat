@@ -4,5 +4,6 @@
   "atlas_size": 2048,
   "target_idle_height_px": 60,
   "render_scale": 1.0,
-  "bg_tolerance": 32
+  "bg_tolerance": 32,
+  "generate_preview": true
 }
