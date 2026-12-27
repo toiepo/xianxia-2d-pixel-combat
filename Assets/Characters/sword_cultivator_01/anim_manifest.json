@@ -571,6 +571,64 @@
                                                           "ticks":  4
                                                       }
                                                   ]
-                                   }
+                                   },
+                       "knockdown":  {
+                                         "loop":  false,
+                                         "frames":  [
+                                                        {
+                                                            "index":  118,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  119,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  120,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  121,
+                                                            "ticks":  4
+                                                        },
+                                                        {
+                                                            "index":  122,
+                                                            "ticks":  4
+                                                        },
+                                                        {
+                                                            "index":  123,
+                                                            "ticks":  4
+                                                        }
+                                                    ]
+                                     },
+                       "getup":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  124,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  125,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  126,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  127,
+                                                        "ticks":  4
+                                                    },
+                                                    {
+                                                        "index":  128,
+                                                        "ticks":  4
+                                                    },
+                                                    {
+                                                        "index":  129,
+                                                        "ticks":  4
+                                                    }
+                                                ]
+                                 }
                    }
 }
