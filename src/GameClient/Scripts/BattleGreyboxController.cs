@@ -135,8 +135,8 @@ public partial class BattleGreyboxController : Node2D
         }
 
         _cutscene.Tick(dt, _sim.SuperFreezeFrames, _camera);
-        _p1Sprite.ApplySnapshot(in _sim.P1, _animManifest, dt);
-        _p2Sprite.ApplySnapshot(in _sim.P2, _animManifest, dt);
+        _p1Sprite.ApplySnapshot(in _sim.P1, _animManifest, dt, _sim.SuperFreezeFrames);
+        _p2Sprite.ApplySnapshot(in _sim.P2, _animManifest, dt, _sim.SuperFreezeFrames);
         _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt);
         _camera.UpdateCamera(_sim.P1.Position, _sim.P2.Position, _sim.Arena.Bounds, dt);
         _debugRenderer.SetSimulation(_sim);

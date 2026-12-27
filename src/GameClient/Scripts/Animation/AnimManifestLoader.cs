@@ -31,10 +31,12 @@ public sealed class AnimManifest
     public required int FrameWidth { get; init; }
     public required int FrameHeight { get; init; }
     public required Vector2 Pivot { get; init; }
+    public required float RenderScale { get; init; } = 1.0f;
     public required int Columns { get; init; }
     public required Dictionary<string, AnimClip> ClipsByName { get; init; }
     public required AnimClip?[] ByFighterState { get; init; }
     public required Dictionary<ushort, AnimClip> ByMoveId { get; init; }
+    public AnimClip? UltFreezePoseClip { get; init; }
 
     public Rect2 GetFrameRect(int frameIndex)
     {
@@ -63,6 +65,7 @@ public static class AnimManifestLoader
         [JsonPropertyName("sprite_sheet")] public string SpriteSheet { get; set; } = "";
         [JsonPropertyName("frame_size")] public SizeDto FrameSize { get; set; } = new();
         [JsonPropertyName("pivot")] public PivotDto Pivot { get; set; } = new();
+        [JsonPropertyName("render_scale")] public float RenderScale { get; set; } = 1.0f;
         [JsonPropertyName("animations")] public Dictionary<string, ClipDto> Animations { get; set; } = new();
     }
 
@@ -152,10 +155,12 @@ public static class AnimManifestLoader
                 FrameWidth = fw,
                 FrameHeight = System.Math.Max(1, dto.FrameSize.H),
                 Pivot = new Vector2(dto.Pivot.X, dto.Pivot.Y),
+                RenderScale = dto.RenderScale > 0f ? dto.RenderScale : 1.0f,
                 Columns = cols,
                 ClipsByName = clips,
                 ByFighterState = byState,
-                ByMoveId = byMove
+                ByMoveId = byMove,
+                UltFreezePoseClip = clips.GetValueOrDefault("ult_freeze_pose")
             }, null);
         }
         catch (Exception ex)

@@ -40,6 +40,7 @@ public partial class CharacterSpriteView : Node2D
     {
         _sprite.Texture = sheet;
         _sprite.Offset = new Vector2(-manifest.Pivot.X, -manifest.Pivot.Y);
+        _sprite.Scale = new Vector2(manifest.RenderScale, manifest.RenderScale);
 
         _material.SetShaderParameter("enable_palette_swap", isP2);
         _material.SetShaderParameter("swap_tolerance", 0.14f);
@@ -57,18 +58,28 @@ public partial class CharacterSpriteView : Node2D
         _material.SetShaderParameter("flash_amount", 0f);
     }
 
-    public void ApplySnapshot(in FighterState fighter, AnimManifest? manifest, float delta)
+    public void ApplySnapshot(in FighterState fighter, AnimManifest? manifest, float delta, int superFreezeFrames = 0, int superFreezeTotal = 24)
     {
         Position = new Vector2(fighter.Position.X.ToFloat() * PixelsPerUnit, -fighter.Position.Y.ToFloat() * PixelsPerUnit);
         _sprite.FlipH = fighter.Facing < 0;
 
         if (manifest is not null)
         {
-            var clip = manifest.ResolveClip(fighter.State, fighter.CurrentMoveId);
-            if (clip is not null)
+            // During SuperFreeze, play ult_freeze_pose on the caster using remaining freeze counter.
+            if (superFreezeFrames > 0 && fighter.SuperFreezeTriggered &&
+                fighter.State == FighterStateId.Move && manifest.UltFreezePoseClip is AnimClip freezeClip)
             {
-                int frameIndex = clip.SampleFrameIndex(fighter.StateFrame);
-                _sprite.RegionRect = manifest.GetFrameRect(frameIndex);
+                int freezeFrame = System.Math.Max(0, superFreezeTotal - superFreezeFrames);
+                _sprite.RegionRect = manifest.GetFrameRect(freezeClip.SampleFrameIndex(freezeFrame));
+            }
+            else
+            {
+                var clip = manifest.ResolveClip(fighter.State, fighter.CurrentMoveId);
+                if (clip is not null)
+                {
+                    int frameIndex = clip.SampleFrameIndex(fighter.StateFrame);
+                    _sprite.RegionRect = manifest.GetFrameRect(frameIndex);
+                }
             }
         }
 
