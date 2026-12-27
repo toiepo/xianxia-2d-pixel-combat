@@ -35,6 +35,14 @@ public static class ProjectileSystem
             ? arena.Bounds.FloorY + offsetY
             : caster.Position.Y + offsetY;
 
+        if (def.Behavior == ProjectileBehavior.StationaryAoe)
+        {
+            var halfW = def.Hitbox.Width / 2;
+            var minX = arena.Bounds.LeftX + halfW;
+            var maxX = arena.Bounds.RightX - halfW;
+            worldX = minX <= maxX ? FixedInt.Clamp(worldX, minX, maxX) : (arena.Bounds.LeftX + arena.Bounds.RightX) / 2;
+        }
+
         pool.Items[slot] = new ProjectileState
         {
             Active = true,

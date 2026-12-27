@@ -30,6 +30,7 @@ public partial class AfterimageNode : Node2D
         if (_sprite is null || source.Texture is null) return;
         _sprite.Texture = source.Texture;
         _sprite.RegionRect = source.RegionRect;
+        _sprite.Scale = source.Scale;
         _sprite.Offset = source.Offset;
         _sprite.FlipH = source.FlipH;
         _tint = tint;

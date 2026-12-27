@@ -51,7 +51,10 @@ public static class DamageAndReactionHelper
         ref SimulationEventBuffer events,
         bool emitEvents,
         int currentTick,
-        ushort hitSfxId = 0)
+        ushort hitSfxId = 0,
+        bool applyCornerPushback = false,
+        ArenaData? arena = null,
+        BoxDef pushbox = default)
     {
         if (defender.IsInvulnerable)
             return HitOutcome.Ignored;
@@ -92,6 +95,7 @@ public static class DamageAndReactionHelper
             attacker.HitstopFrames = hitstopFrames;
             defender.HitstopFrames = hitstopFrames;
             defender.Velocity = new FixedVec2(knockback.X * hitFacing, FixedInt.Zero);
+            TryApplyCornerPushback(ref attacker, in defender, hitFacing, knockback.X, applyCornerPushback, arena, in pushbox);
 
             bool broke = defender.GuardHp <= FixedInt.Zero;
             if (broke)
@@ -175,6 +179,7 @@ public static class DamageAndReactionHelper
             defender.State = FighterStateId.Hitstun;
             defender.HitstunFrames = hitstunFrames;
             defender.Velocity = new FixedVec2(kbX, FixedInt.Zero);
+            TryApplyCornerPushback(ref attacker, in defender, hitFacing, knockback.X, applyCornerPushback, arena, in pushbox);
         }
 
         if (emitEvents)
@@ -194,5 +199,27 @@ public static class DamageAndReactionHelper
         }
 
         return HitOutcome.Hit;
+    }
+
+    private static void TryApplyCornerPushback(
+        ref FighterState attacker,
+        in FighterState defender,
+        sbyte hitFacing,
+        FixedInt knockbackX,
+        bool enabled,
+        ArenaData? arena,
+        in BoxDef pushbox)
+    {
+        if (!enabled || arena is null || knockbackX <= FixedInt.Zero)
+            return;
+
+        var halfW = pushbox.Width / 2;
+        var eps = FixedInt.FromRaw(50); // 0.05 logical units tolerance
+        bool atWall = hitFacing > 0
+            ? defender.Position.X >= arena.Bounds.RightX - halfW - eps
+            : defender.Position.X <= arena.Bounds.LeftX + halfW + eps;
+
+        if (atWall)
+            attacker.Velocity = new FixedVec2(-(knockbackX * hitFacing), attacker.Velocity.Y);
     }
 }

@@ -17,6 +17,9 @@ TestResults/
 .DS_Store
 Thumbs.db
 
+# Recordings / Large local media
+*.mp4
+
 # Environment / Secrets
 .env
 .env.*

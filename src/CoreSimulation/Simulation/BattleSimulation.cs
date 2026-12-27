@@ -155,7 +155,7 @@ public sealed class BattleSimulation
         // Melee Clash MUST run BEFORE Melee Hitbox vs Hurtbox damage resolution.
         var clash = MeleeCombatResolver.ResolveMeleeClash(ref P1, ref P2, Moveset, ref Events, emitEvents, Tick);
         if (clash != ClashResult.BothClashed)
-            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Stats, Moveset, Mode, ref Events, emitEvents, Tick);
+            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Arena, Stats, Moveset, Mode, ref Events, emitEvents, Tick);
 
         ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode, ref Events, emitEvents, Tick);
     }

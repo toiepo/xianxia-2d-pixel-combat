@@ -46,13 +46,26 @@ public static class MeleeCombatResolver
 
         if (p1.Position.X <= p2.Position.X)
         {
-            p1.Position = new FixedVec2(FixedInt.Clamp(p1.Position.X - push, minX, maxX), p1.Position.Y);
-            p2.Position = new FixedVec2(FixedInt.Clamp(p2.Position.X + push, minX, maxX), p2.Position.Y);
+            var p1Desired = p1.Position.X - push;
+            var p2Desired = p2.Position.X + push;
+            var p1Clamped = FixedInt.Clamp(p1Desired, minX, maxX);
+            var p2Clamped = FixedInt.Clamp(p2Desired, minX, maxX);
+            // Transfer any wall-blocked push distance to the other fighter so corner overlaps separate in 1 tick.
+            var p1Overflow = p1Clamped - p1Desired; // >= 0 when hit left wall
+            var p2Overflow = p2Clamped - p2Desired; // <= 0 when hit right wall
+            p1.Position = new FixedVec2(FixedInt.Clamp(p1Clamped + p2Overflow, minX, maxX), p1.Position.Y);
+            p2.Position = new FixedVec2(FixedInt.Clamp(p2Clamped + p1Overflow, minX, maxX), p2.Position.Y);
         }
         else
         {
-            p1.Position = new FixedVec2(FixedInt.Clamp(p1.Position.X + push, minX, maxX), p1.Position.Y);
-            p2.Position = new FixedVec2(FixedInt.Clamp(p2.Position.X - push, minX, maxX), p2.Position.Y);
+            var p2Desired = p2.Position.X - push;
+            var p1Desired = p1.Position.X + push;
+            var p2Clamped = FixedInt.Clamp(p2Desired, minX, maxX);
+            var p1Clamped = FixedInt.Clamp(p1Desired, minX, maxX);
+            var p2Overflow = p2Clamped - p2Desired;
+            var p1Overflow = p1Clamped - p1Desired;
+            p2.Position = new FixedVec2(FixedInt.Clamp(p2Clamped + p1Overflow, minX, maxX), p2.Position.Y);
+            p1.Position = new FixedVec2(FixedInt.Clamp(p1Clamped + p2Overflow, minX, maxX), p1.Position.Y);
         }
     }
 
@@ -113,6 +126,7 @@ public static class MeleeCombatResolver
     public static void ResolveMeleeHits(
         ref FighterState p1,
         ref FighterState p2,
+        ArenaData arena,
         CharacterStatsData statsData,
         MovesetData moveset,
         CombatMode mode,
@@ -121,8 +135,8 @@ public static class MeleeCombatResolver
         int currentTick)
     {
         var modeStats = statsData.GetStats(mode);
-        TryApplyHit(ref p1, ref p2, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
-        TryApplyHit(ref p2, ref p1, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
+        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
+        TryApplyHit(ref p2, ref p1, arena, statsData.Pushbox, statsData.DefaultHurtbox, modeStats, modeStats, moveset, mode, ref events, emitEvents, currentTick);
     }
 
     private static bool ActiveHitboxesOverlap(
@@ -161,6 +175,8 @@ public static class MeleeCombatResolver
     private static void TryApplyHit(
         ref FighterState attacker,
         ref FighterState defender,
+        ArenaData arena,
+        in BoxDef pushboxDef,
         in BoxDef hurtboxDef,
         in CombatModeStats attackerStats,
         in CombatModeStats defenderStats,
@@ -211,7 +227,8 @@ public static class MeleeCombatResolver
                 ref attacker, ref defender, attackerStats, defenderStats, attacker.Facing,
                 baseDamage, moveStats.QiGain, hitstun, blockstun, hitstop, chip, guardDmg,
                 ev.Knockback, ev.Launch, move.IsUnblockable, move.IsParryable,
-                ref events, emitEvents, currentTick);
+                ref events, emitEvents, currentTick,
+                hitSfxId: 0, applyCornerPushback: true, arena: arena, pushbox: pushboxDef);
 
             if (outcome == HitOutcome.Ignored)
                 continue;

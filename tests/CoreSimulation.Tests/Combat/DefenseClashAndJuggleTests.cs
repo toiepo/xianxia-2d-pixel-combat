@@ -164,4 +164,39 @@ public class DefenseClashAndJuggleTests
         Assert.True(sawKnockdown);
         Assert.True(sawGetupInvuln);
     }
+
+    [Fact]
+    public void CornerPushback_PushesAttackerBack_WhenDefenderBackedAgainstWall()
+    {
+        var sim = CreateSim();
+        var maxX = sim.Arena.Bounds.RightX - sim.Stats.Pushbox.Width / 2;
+        sim.P2.Position = new FixedVec2(maxX, FixedInt.Zero);
+        sim.P2.Facing = -1;
+        sim.P1.Position = new FixedVec2(maxX - FixedInt.FromDouble(1.0), FixedInt.Zero);
+        sim.P1.Facing = 1;
+
+        var p1StartX = sim.P1.Position.X;
+        sim.Step(Press(1, InputButtons.Attack), Idle(1));
+        for (int t = 2; t <= 20; t++)
+            sim.Step(Idle(t), Idle(t));
+
+        Assert.True(sim.P1.Position.X < p1StartX, $"Expected attacker to be pushed back from corner. start={p1StartX}, now={sim.P1.Position.X}");
+    }
+
+    [Fact]
+    public void PushboxCornerSeparation_ResolvesOverlapInOneTick_WhenIgnorePushboxEnds()
+    {
+        var sim = CreateSim();
+        var maxX = sim.Arena.Bounds.RightX - sim.Stats.Pushbox.Width / 2;
+        sim.P1.Position = new FixedVec2(maxX, FixedInt.Zero);
+        sim.P2.Position = new FixedVec2(maxX, FixedInt.Zero);
+        sim.P1.IgnorePushbox = false;
+        sim.P2.IgnorePushbox = false;
+
+        MeleeCombatResolver.ResolvePushboxes(ref sim.P1, ref sim.P2, sim.Arena, sim.Stats.Pushbox);
+
+        var box1 = FixedRect.FromBoxDef(sim.P1.Position, sim.P1.Facing, sim.Stats.Pushbox);
+        var box2 = FixedRect.FromBoxDef(sim.P2.Position, sim.P2.Facing, sim.Stats.Pushbox);
+        Assert.False(box1.Overlaps(box2), $"Corner pushboxes still overlap! P1={sim.P1.Position.X}, P2={sim.P2.Position.X}");
+    }
 }

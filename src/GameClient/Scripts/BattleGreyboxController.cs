@@ -138,7 +138,15 @@ public partial class BattleGreyboxController : Node2D
         _p1Sprite.ApplySnapshot(in _sim.P1, _animManifest, dt, _sim.SuperFreezeFrames);
         _p2Sprite.ApplySnapshot(in _sim.P2, _animManifest, dt, _sim.SuperFreezeFrames);
         _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt);
-        _camera.UpdateCamera(_sim.P1.Position, _sim.P2.Position, _sim.Arena.Bounds, dt);
+        CoreSimulation.Math.FixedVec2? freezeFocus = null;
+        if (_sim.SuperFreezeFrames > 0)
+        {
+            if (_sim.P1.SuperFreezeTriggered && _sim.P1.State == CoreSimulation.Combat.FighterStateId.Move)
+                freezeFocus = _sim.P1.Position;
+            else if (_sim.P2.SuperFreezeTriggered && _sim.P2.State == CoreSimulation.Combat.FighterStateId.Move)
+                freezeFocus = _sim.P2.Position;
+        }
+        _camera.UpdateCamera(_sim.P1.Position, _sim.P2.Position, _sim.Arena.Bounds, dt, freezeFocus);
         _debugRenderer.SetSimulation(_sim);
         UpdateHud();
     }

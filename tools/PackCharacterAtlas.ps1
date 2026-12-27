@@ -5,10 +5,11 @@
 
 param(
     [string]$CharacterId = "sword_cultivator_01",
-    [int]$CellSize = 128,
-    [int]$AtlasSize = 2048,
-    [double]$RenderScale = 1.0,
-    [int]$BgTolerance = 28,
+    [int]$CellSize = 0,
+    [int]$AtlasSize = 0,
+    [int]$TargetIdleHeightPx = 0,
+    [double]$RenderScale = 0.0,
+    [int]$BgTolerance = 0,
     [switch]$AllowPartial,
     [switch]$SkipBgRemove
 )
@@ -117,8 +118,20 @@ public static class AtlasBgCleaner
 $repoRoot = Split-Path -Parent $PSScriptRoot
 $rawDir   = Join-Path $repoRoot "Assets\Raw\$CharacterId"
 $charDir  = Join-Path $repoRoot "Assets\Characters\$CharacterId"
+$cfgPath  = Join-Path $rawDir   "pack_config.json"
 $outPng   = Join-Path $charDir  "visual_pack\$CharacterId.png"
 $outJson  = Join-Path $charDir  "anim_manifest.json"
+
+# Load defaults from pack_config.json when present (CLI params override)
+$cfg = $null
+if (Test-Path $cfgPath) {
+    $cfg = Get-Content -Raw -Path $cfgPath | ConvertFrom-Json
+}
+if ($CellSize -le 0)           { $CellSize = if ($cfg -and $cfg.cell_size) { [int]$cfg.cell_size } else { 128 } }
+if ($AtlasSize -le 0)          { $AtlasSize = if ($cfg -and $cfg.atlas_size) { [int]$cfg.atlas_size } else { 2048 } }
+if ($TargetIdleHeightPx -le 0) { $TargetIdleHeightPx = if ($cfg -and $cfg.target_idle_height_px) { [int]$cfg.target_idle_height_px } else { 60 } }
+if ($RenderScale -le 0.0)      { $RenderScale = if ($cfg -and $cfg.render_scale) { [double]$cfg.render_scale } else { 1.0 } }
+if ($BgTolerance -le 0)        { $BgTolerance = if ($cfg -and $cfg.bg_tolerance) { [int]$cfg.bg_tolerance } else { 32 } }
 
 # Exact 22-animation spec (157 frames total, fits 16x16 = 256 cells in 2048x2048 Atlas)
 $specs = @(
@@ -202,6 +215,33 @@ $nextIndex = 0
 $pivotX = [int]($CellSize / 2)
 $pivotY = $CellSize
 
+# First pass on idle.png to establish one uniform scale matching target_idle_height_px
+$uniformScale = 1.0
+$idleSpec = $present | Where-Object { $_.Name -eq "idle" } | Select-Object -First 1
+if ($idleSpec -and $TargetIdleHeightPx -gt 0) {
+    $idleBmp = [System.Drawing.Bitmap]::FromFile((Join-Path $rawDir $idleSpec.File))
+    $icw = [int]([math]::Floor($idleBmp.Width / $idleSpec.Cols))
+    $ich = [int]([math]::Floor($idleBmp.Height / $idleSpec.Rows))
+    $heights = @()
+    for ($f = 0; $f -lt $idleSpec.Frames; $f++) {
+        $col = $f % $idleSpec.Cols
+        $row = [math]::Floor($f / $idleSpec.Cols)
+        $cell = New-Object System.Drawing.Bitmap $icw, $ich, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+        $cg = [System.Drawing.Graphics]::FromImage($cell)
+        $cg.DrawImage($idleBmp, (New-Object System.Drawing.Rectangle 0, 0, $icw, $ich), ($col * $icw), ($row * $ich), $icw, $ich, [System.Drawing.GraphicsUnit]::Pixel)
+        $cg.Dispose()
+        $b = Remove-SolidBackgroundAndGetBounds -Cell $cell -Tol $BgTolerance -DoRemove (-not $SkipBgRemove)
+        $cell.Dispose()
+        if (-not $b.Empty) { $heights += $b.H }
+    }
+    $idleBmp.Dispose()
+    if ($heights.Count -gt 0) {
+        $avgH = ($heights | Measure-Object -Average).Average
+        $uniformScale = $TargetIdleHeightPx / [double]$avgH
+        Write-Host ("Uniform scale from idle avgH={0:N1}px -> target={1}px : {2:N4}" -f $avgH, $TargetIdleHeightPx, $uniformScale)
+    }
+}
+
 foreach ($s in $present) {
     $srcPath = Join-Path $rawDir $s.File
     $srcBmp = [System.Drawing.Bitmap]::FromFile($srcPath)
@@ -222,8 +262,8 @@ foreach ($s in $present) {
         $destY = [math]::Floor($nextIndex / $atlasCols) * $CellSize
 
         if (-not $bounds.Empty) {
-            $scale = 1.0
-            if ($bounds.W -gt $CellSize -or $bounds.H -gt $CellSize) {
+            $scale = $uniformScale
+            if (($bounds.W * $scale) -gt $CellSize -or ($bounds.H * $scale) -gt $CellSize) {
                 $scale = [math]::Min($CellSize / [double]$bounds.W, $CellSize / [double]$bounds.H)
             }
             $dw = [math]::Max(1, [int]([math]::Round($bounds.W * $scale)))

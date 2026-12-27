@@ -36,7 +36,7 @@ public static class CharacterMotor
                 fighter.Velocity = new FixedVec2(FixedInt.Zero, fighter.Velocity.Y);
             }
         }
-        else if (fighter.IsGrounded && fighter.State is FighterStateId.Hitstun or FighterStateId.Blockstun or FighterStateId.GuardBreak or FighterStateId.Guard or FighterStateId.Clash or FighterStateId.ParryWindow or FighterStateId.ParryWhiff or FighterStateId.ParrySuccess)
+        else if (fighter.IsGrounded && !fighter.OverrideGravity && fighter.State is FighterStateId.Move or FighterStateId.Hitstun or FighterStateId.Blockstun or FighterStateId.GuardBreak or FighterStateId.Guard or FighterStateId.Clash or FighterStateId.ParryWindow or FighterStateId.ParryWhiff or FighterStateId.ParrySuccess)
         {
             ApplyGroundFriction(ref fighter, stats.GroundFriction);
         }

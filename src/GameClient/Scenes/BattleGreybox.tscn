@@ -4,38 +4,38 @@
 [ext_resource type="Script" uid="uid://bhnwibrm100gt" path="res://Scripts/InputRouterNode.cs" id="2_input"]
 [ext_resource type="Script" uid="uid://cqvmhwvw6yppu" path="res://Scripts/GreyboxDebugRenderer.cs" id="3_draw"]
 [ext_resource type="Script" uid="uid://du3js6lmxida5" path="res://Scripts/ArenaCameraController.cs" id="4_cam"]
-[ext_resource type="Script" path="res://Scripts/Stage/CloudPavilionStage.cs" id="5_stage"]
-[ext_resource type="Script" path="res://Scripts/Animation/CharacterSpriteView.cs" id="6_char"]
-[ext_resource type="Script" path="res://Scripts/Vfx/FXManager.cs" id="7_fx"]
-[ext_resource type="Script" path="res://Scripts/Cutscene/CutsceneManager.cs" id="8_cut"]
-[ext_resource type="Script" path="res://Scripts/Audio/AudioManager.cs" id="9_aud"]
-[ext_resource type="Script" path="res://Scripts/Rendering/VfxQualityController.cs" id="10_vfxq"]
+[ext_resource type="Script" uid="uid://brcdv8klklsjn" path="res://Scripts/Stage/CloudPavilionStage.cs" id="5_stage"]
+[ext_resource type="Script" uid="uid://ccg6hjjo80kwa" path="res://Scripts/Animation/CharacterSpriteView.cs" id="6_char"]
+[ext_resource type="Script" uid="uid://cxthjyo4i7r0" path="res://Scripts/Vfx/FXManager.cs" id="7_fx"]
+[ext_resource type="Script" uid="uid://p8xk7ygc12fi" path="res://Scripts/Cutscene/CutsceneManager.cs" id="8_cut"]
+[ext_resource type="Script" uid="uid://cnbwreogpmmlm" path="res://Scripts/Audio/AudioManager.cs" id="9_aud"]
+[ext_resource type="Script" uid="uid://c4s0vqnamj4x0" path="res://Scripts/Rendering/VfxQualityController.cs" id="10_vfxq"]
 
 [node name="BattleGreybox" type="Node2D" unique_id=1394322269]
 script = ExtResource("1_ctrl")
 
-[node name="VfxQuality" type="Node" parent="."]
+[node name="VfxQuality" type="Node" parent="." unique_id=242991281]
 script = ExtResource("10_vfxq")
 
-[node name="CloudPavilionStage" type="Node2D" parent="."]
+[node name="CloudPavilionStage" type="Node2D" parent="." unique_id=998510343]
 script = ExtResource("5_stage")
 
 [node name="InputRouter" type="Node" parent="." unique_id=929289492]
 script = ExtResource("2_input")
 
-[node name="P1Sprite" type="Node2D" parent="."]
+[node name="P1Sprite" type="Node2D" parent="." unique_id=83709001]
 script = ExtResource("6_char")
 
-[node name="P2Sprite" type="Node2D" parent="."]
+[node name="P2Sprite" type="Node2D" parent="." unique_id=1887263095]
 script = ExtResource("6_char")
 
-[node name="FXManager" type="Node2D" parent="."]
+[node name="FXManager" type="Node2D" parent="." unique_id=1141611701]
 script = ExtResource("7_fx")
 
-[node name="CutsceneManager" type="Node" parent="."]
+[node name="CutsceneManager" type="Node" parent="." unique_id=1454020221]
 script = ExtResource("8_cut")
 
-[node name="AudioManager" type="Node" parent="."]
+[node name="AudioManager" type="Node" parent="." unique_id=2063395929]
 script = ExtResource("9_aud")
 
 [node name="GreyboxDebugRenderer" type="Node2D" parent="." unique_id=1012515547]
@@ -47,7 +47,7 @@ script = ExtResource("4_cam")
 
 [node name="HudLayer" type="CanvasLayer" parent="." unique_id=1136425411]
 
-[node name="P1HpBar" type="ProgressBar" parent="HudLayer"]
+[node name="P1HpBar" type="ProgressBar" parent="HudLayer" unique_id=1647316442]
 offset_left = 10.0
 offset_top = 6.0
 offset_right = 175.0
@@ -56,25 +56,23 @@ max_value = 1000.0
 value = 1000.0
 show_percentage = false
 
-[node name="P1QiBar" type="ProgressBar" parent="HudLayer"]
+[node name="P1QiBar" type="ProgressBar" parent="HudLayer" unique_id=1745571069]
 offset_left = 10.0
 offset_top = 18.0
 offset_right = 130.0
 offset_bottom = 23.0
-max_value = 100.0
-value = 0.0
 show_percentage = false
 
-[node name="P1GuardBar" type="ProgressBar" parent="HudLayer"]
+[node name="P1GuardBar" type="ProgressBar" parent="HudLayer" unique_id=1429365118]
 offset_left = 10.0
 offset_top = 25.0
 offset_right = 110.0
 offset_bottom = 29.0
-max_value = 100.0
 value = 100.0
 show_percentage = false
 
-[node name="P2HpBar" type="ProgressBar" parent="HudLayer"]
+[node name="P2HpBar" type="ProgressBar" parent="HudLayer" unique_id=1630703632]
+anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -175.0
@@ -85,29 +83,29 @@ max_value = 1000.0
 value = 1000.0
 show_percentage = false
 
-[node name="P2QiBar" type="ProgressBar" parent="HudLayer"]
+[node name="P2QiBar" type="ProgressBar" parent="HudLayer" unique_id=855070356]
+anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -130.0
 offset_top = 18.0
 offset_right = -10.0
 offset_bottom = 23.0
-max_value = 100.0
-value = 0.0
 show_percentage = false
 
-[node name="P2GuardBar" type="ProgressBar" parent="HudLayer"]
+[node name="P2GuardBar" type="ProgressBar" parent="HudLayer" unique_id=970361095]
+anchors_preset = 1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -110.0
 offset_top = 25.0
 offset_right = -10.0
 offset_bottom = 29.0
-max_value = 100.0
 value = 100.0
 show_percentage = false
 
-[node name="TimerLabel" type="Label" parent="HudLayer"]
+[node name="TimerLabel" type="Label" parent="HudLayer" unique_id=1972359863]
+anchors_preset = 5
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -26.0
@@ -115,8 +113,8 @@ offset_top = 3.0
 offset_right = 26.0
 offset_bottom = 24.0
 theme_override_font_sizes/font_size = 14
-horizontal_alignment = 1
 text = "90"
+horizontal_alignment = 1
 
 [node name="StatusLabel" type="Label" parent="HudLayer" unique_id=1629493569]
 offset_left = 10.0

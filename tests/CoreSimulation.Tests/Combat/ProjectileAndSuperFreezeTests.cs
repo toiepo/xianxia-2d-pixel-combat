@@ -172,4 +172,44 @@ public class ProjectileAndSuperFreezeTests
         Assert.True(sawActiveDamage);
         Assert.Equal(30, pillarTotalActiveTicks); // lifetime_frames = 30 active ticks AFTER startup_frames = 10.
     }
+
+    [Fact]
+    public void UltCastAtRightCorner_ClampsPillarsInsideArenaBounds_AndHitsCornerDefender()
+    {
+        var sim = CreateSim();
+        var rightWall = sim.Arena.Bounds.RightX;
+        var halfPush = sim.Stats.Pushbox.Width / 2;
+        sim.P1.Position = new FixedVec2(rightWall - halfPush - FixedInt.FromInt(2), FixedInt.Zero);
+        sim.P1.Facing = 1;
+        sim.P1.Qi = 100;
+        sim.P2.Position = new FixedVec2(rightWall - halfPush, FixedInt.Zero);
+        sim.P2.Facing = -1;
+
+        Assert.True(sim.Registry.TryGetId("sword_rain_pillar", out var pillarId));
+        Assert.True(sim.ProjectileCatalog.TryGet(pillarId, out var pillarDef));
+        var maxAllowedX = rightWall - pillarDef!.Hitbox.Width / 2;
+        var minAllowedX = sim.Arena.Bounds.LeftX + pillarDef.Hitbox.Width / 2;
+
+        int p2StartHp = sim.P2.Hp;
+        int pillarsSeen = 0;
+
+        sim.Step(Press(1, InputButtons.Ultimate), Idle(1));
+        for (int t = 2; t <= 120; t++)
+        {
+            sim.Step(Idle(t), Idle(t));
+            for (int i = 0; i < ProjectilePool.Capacity; i++)
+            {
+                ref readonly var p = ref sim.Projectiles.Items[i];
+                if (p.Active && p.ProjectileId == pillarId)
+                {
+                    pillarsSeen++;
+                    Assert.True(p.Position.X >= minAllowedX && p.Position.X <= maxAllowedX,
+                        $"Pillar X={p.Position.X} escaped bounds [{minAllowedX}, {maxAllowedX}]");
+                }
+            }
+        }
+
+        Assert.True(pillarsSeen > 0);
+        Assert.True(sim.P2.Hp < p2StartHp, "Corner pillars should hit defender standing flush against wall.");
+    }
 }

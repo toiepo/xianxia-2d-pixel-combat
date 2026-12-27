@@ -42,14 +42,18 @@ public partial class ArenaCameraController : Camera2D
 		Offset = Vector2.Zero;
 	}
 
-	public void UpdateCamera(FixedVec2 p1Pos, FixedVec2 p2Pos, ArenaBounds bounds, float delta)
+	public void UpdateCamera(FixedVec2 p1Pos, FixedVec2 p2Pos, ArenaBounds bounds, float delta, FixedVec2? superFreezeFocus = null)
 	{
-		float midX = (p1Pos.X.ToFloat() + p2Pos.X.ToFloat()) * 0.5f;
-		float minCamX = bounds.LeftX.ToFloat() - EdgePaddingUnits + HalfViewportUnits;
-		float maxCamX = bounds.RightX.ToFloat() + EdgePaddingUnits - HalfViewportUnits;
+		float targetX = superFreezeFocus.HasValue
+			? superFreezeFocus.Value.X.ToFloat()
+			: (p1Pos.X.ToFloat() + p2Pos.X.ToFloat()) * 0.5f;
+
+		float pad = superFreezeFocus.HasValue ? EdgePaddingUnits + 4.0f : EdgePaddingUnits;
+		float minCamX = bounds.LeftX.ToFloat() - pad + HalfViewportUnits;
+		float maxCamX = bounds.RightX.ToFloat() + pad - HalfViewportUnits;
 
 		float clampedX = minCamX <= maxCamX
-			? Mathf.Clamp(midX, minCamX, maxCamX)
+			? Mathf.Clamp(targetX, minCamX, maxCamX)
 			: (bounds.LeftX.ToFloat() + bounds.RightX.ToFloat()) * 0.5f;
 
 		Position = new Vector2(clampedX * PixelsPerUnit, CameraYOffsetPx);
