@@ -148,8 +148,8 @@ $specs = @(
     @{ Name = "skill_2";         File = "skill_2.png";         Cols = 5; Rows = 2; Frames = 10; Loop = $false; Ticks = @(2,2,2,2,3,3,3,3,4,4); RefFrame = 9 }
     @{ Name = "ult_freeze_pose"; File = "ult_freeze_pose.png"; Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(4,4,4,4,4,4) }
     @{ Name = "ult_cast";        File = "ult_cast.png";        Cols = 4; Rows = 2; Frames = 8;  Loop = $false; Ticks = @(4,5,5,8,8,6,6,6) }
-    @{ Name = "guard";           File = "guard.png";           Cols = 4; Rows = 1; Frames = 4;  Loop = $true;  Ticks = @(4,4,4,4) }
-    @{ Name = "blockstun";       File = "blockstun.png";       Cols = 4; Rows = 1; Frames = 4;  Loop = $false; Ticks = @(4,4,4,4) }
+    @{ Name = "guard";           File = "guard.png";           Cols = 3; Rows = 1; Frames = 3;  Loop = $true;  Ticks = @(4,5,5); RefFrame = 0 }
+    @{ Name = "blockstun";       File = "blockstun.png";       Cols = 3; Rows = 1; Frames = 3;  Loop = $false; Ticks = @(3,4,4); RefFrame = 2 }
     @{ Name = "parry";           File = "parry.png";           Cols = 3; Rows = 2; Frames = 6;  Loop = $false; Ticks = @(2,2,2,3,3,4) }
     @{ Name = "hit";             File = "hit.png";             Cols = 5; Rows = 1; Frames = 5;  Loop = $false; Ticks = @(3,3,3,4,4) }
     @{ Name = "air_hit";         File = "air_hit.png";         Cols = 5; Rows = 1; Frames = 5;  Loop = $false; Ticks = @(3,3,3,4,4) }
