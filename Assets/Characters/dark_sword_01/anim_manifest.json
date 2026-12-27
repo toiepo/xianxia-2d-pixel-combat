@@ -629,7 +629,65 @@
                                                         "ticks":  4
                                                     }
                                                 ]
-                                 }
+                                 },
+                       "victory":  {
+                                       "loop":  true,
+                                       "frames":  [
+                                                      {
+                                                          "index":  130,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  131,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  132,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  133,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  134,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  135,
+                                                          "ticks":  5
+                                                      }
+                                                  ]
+                                   },
+                       "defeat":  {
+                                      "loop":  false,
+                                      "frames":  [
+                                                     {
+                                                         "index":  136,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  137,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  138,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  139,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  140,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  141,
+                                                         "ticks":  5
+                                                     }
+                                                 ]
+                                  }
                    }
 }
 
