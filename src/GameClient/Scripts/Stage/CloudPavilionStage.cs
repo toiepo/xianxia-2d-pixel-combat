@@ -11,12 +11,11 @@ namespace GameClient.Stage;
 public partial class CloudPavilionStage : Node2D
 {
     public const float PixelsPerUnit = 16f;
-    private const float SkyLayerWidth = 760f;
     private const float LayerWidth = 640f;
     private const float LayerHeight = 270f;
     private const float LayerTopY = -224f; // Floor Y=0 sits cleanly near viewport bottom (224px below top)
+    private const float SkyScrollX = 0.08f;
 
-    private Parallax2D _skyParallax = null!;
     private Parallax2D _mtnParallax = null!;
     private Parallax2D _midParallax = null!;
     private Sprite2D _skySprite = null!;
@@ -38,9 +37,16 @@ public partial class CloudPavilionStage : Node2D
         ZIndex = -20;
         TextureFilter = TextureFilterEnum.Nearest;
 
-        _skyParallax = CreateParallax(0.08f, -30, SkyLayerWidth, repeat: false, out _skySprite);
-        _mtnParallax = CreateParallax(0.22f, -26, LayerWidth, repeat: true, out _mtnSprite);
-        _midParallax = CreateParallax(0.45f, -22, LayerWidth, repeat: true, out _midSprite);
+        _skySprite = new Sprite2D
+        {
+            Centered = true,
+            Position = new Vector2(0f, LayerTopY + LayerHeight * 0.5f),
+            ZIndex = -30,
+            TextureFilter = TextureFilterEnum.Nearest
+        };
+        AddChild(_skySprite);
+        _mtnParallax = CreateParallax(0.22f, -26, out _mtnSprite);
+        _midParallax = CreateParallax(0.45f, -22, out _midSprite);
 
         _deckLayer = new StageDeckLayer { ZIndex = -18 };
         AddChild(_deckLayer);
@@ -49,6 +55,8 @@ public partial class CloudPavilionStage : Node2D
     public override void _Process(double delta)
     {
         if (!_hasTextures) return;
+        float camX = GetViewport().GetCamera2D()?.GetScreenCenterPosition().X ?? 0f;
+        _skySprite.Position = new Vector2(camX * (1f - SkyScrollX), LayerTopY + LayerHeight * 0.5f);
         float target = _bloodMoonTarget;
         if (Mathf.Abs(_bloodMoonT - target) > 0.001f)
         {
@@ -87,19 +95,19 @@ public partial class CloudPavilionStage : Node2D
         return _hasTextures;
     }
 
-    private Parallax2D CreateParallax(float scrollX, int zIndex, float width, bool repeat, out Sprite2D sprite)
+    private Parallax2D CreateParallax(float scrollX, int zIndex, out Sprite2D sprite)
     {
         var p = new Parallax2D
         {
             ScrollScale = new Vector2(scrollX, 1.0f),
-            RepeatSize = repeat ? new Vector2(width, 0f) : Vector2.Zero,
-            RepeatTimes = repeat ? 3 : 1,
+            RepeatSize = new Vector2(LayerWidth, 0f),
+            RepeatTimes = 3,
             ZIndex = zIndex
         };
         sprite = new Sprite2D
         {
             Centered = false,
-            Position = new Vector2(-width * 0.5f, LayerTopY),
+            Position = new Vector2(-LayerWidth * 0.5f, LayerTopY),
             TextureFilter = TextureFilterEnum.Nearest
         };
         p.AddChild(sprite);
