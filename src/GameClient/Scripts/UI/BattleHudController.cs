@@ -274,9 +274,10 @@ public partial class BattleHudController : Control
         _p2PipsRow.Visible = !isTraining;
 
         _p1Name.Text = sim.Stats.DisplayName.ToUpperInvariant();
+        string p2CharName = sim.P2Stats.DisplayName.ToUpperInvariant();
         _p2Name.Text = sim.Match.BattleMode == BattleMode.PvEBoss
             ? (sim.Match.BossPhase >= 2 ? "HUYẾT KIẾM MA [P2]" : (sim.BossConfig?.DisplayName ?? "BOSS"))
-            : (isTraining ? "MỘC NHÂN" : (sim.P2AiEnabled ? "ĐỐI THỦ (AI)" : "ĐỐI THỦ (P2)"));
+            : (isTraining ? $"{p2CharName} (DUMMY)" : (sim.P2AiEnabled ? $"{p2CharName} (AI)" : $"{p2CharName} (P2)"));
 
         _p1Hp.MaxValue = sim.P1.MaxHp; _p1Hp.Value = sim.P1.Hp;
         _p1HpTrail.MaxValue = sim.P1.MaxHp; _p1HpTrail.Value = _p1TrailVal;

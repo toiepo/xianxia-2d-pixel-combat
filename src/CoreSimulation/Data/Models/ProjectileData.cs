@@ -68,4 +68,14 @@ public sealed class ProjectileCatalogData
 
     public bool TryGet(ushort projectileId, out ProjectileDef? def)
         => _byId.TryGetValue(projectileId, out def);
+
+    public static ProjectileCatalogData Merge(ProjectileCatalogData primary, ProjectileCatalogData secondary)
+    {
+        var map = new Dictionary<ushort, ProjectileDef>(primary.Projectiles.Length + secondary.Projectiles.Length);
+        foreach (var p in primary.Projectiles) map[p.ProjectileId] = p;
+        foreach (var p in secondary.Projectiles) map.TryAdd(p.ProjectileId, p);
+        var arr = new ProjectileDef[map.Count];
+        map.Values.CopyTo(arr, 0);
+        return new ProjectileCatalogData(arr);
+    }
 }

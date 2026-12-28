@@ -78,7 +78,8 @@ public static class MatchFlowController
         ref SimulationEventBuffer events,
         bool emitEvents,
         int currentTick,
-        out bool roundResetTriggered)
+        out bool roundResetTriggered,
+        CharacterStatsData? p2Stats = null)
     {
         roundResetTriggered = false;
         switch (match.Phase)
@@ -141,9 +142,10 @@ public static class MatchFlowController
                         int p1Qi = p1.Qi / 2;
                         int p2Qi = p2.Qi / 2;
                         var ms = stats.GetStats(mode);
+                        var ms2 = (p2Stats ?? stats).GetStats(mode);
                         int bossMaxHp = match.BattleMode == BattleMode.PvEBoss && bossConfig is not null ? bossConfig.MaxHp : 0;
                         ResetFighterForRound(ref p1, 0, arena.SpawnP1, in ms, 0, p1Qi);
-                        ResetFighterForRound(ref p2, 1, arena.SpawnP2, in ms, bossMaxHp, p2Qi);
+                        ResetFighterForRound(ref p2, 1, arena.SpawnP2, in ms2, bossMaxHp, p2Qi);
                         projectiles.Clear();
                         roundTimerFrames = BattleSimulation.DefaultRoundTimerFrames;
                         superFreezeFrames = 0;

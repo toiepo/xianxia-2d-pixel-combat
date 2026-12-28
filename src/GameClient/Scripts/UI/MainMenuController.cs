@@ -21,10 +21,16 @@ public partial class MainMenuController : Node2D
     private SafeAreaContainer _safeArea = null!;
     private VBoxContainer _mainPanel = null!;
     private VBoxContainer _aiSubPanel = null!;
+    private PanelContainer _card = null!;
+    private CharacterSelectPanel _charSelectPanel = null!;
     private SettingsPanelView _settingsPanel = null!;
     private float _camTime;
 
-    private Button _btnCharToggle = null!;
+    private BattleMode _pendingMode = BattleMode.PvPLocal;
+    private bool _pendingVsAi;
+    private string _pendingAiDifficulty = "normal";
+    private string _assetsRoot = "";
+
     private Button _btnBoss = null!;
     private Button _btnAiEasy = null!;
 
@@ -37,16 +43,21 @@ public partial class MainMenuController : Node2D
         var cfg = GameSessionConfig.GetOrCreateFallback();
         _vfxQuality.SetQuality(cfg.VfxHighQuality);
         cfg.ApplyAudioSettings();
+        var audio = GameClient.Audio.AudioManager.GetOrCreateFallback();
+        audio.ClearCombatDucking();
+        audio.SetPauseDuck(false);
+        audio.PlayBgm("bgm_menu");
 
         var reg = new StringIdRegistry();
-        string assetsRoot = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
-        var arena = JsonDataLoader.LoadArenaFromFile(Path.Combine(assetsRoot, "Stages", "cloud_pavilion_01", "arena.json"), reg);
+        _assetsRoot = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
+        var arena = JsonDataLoader.LoadArenaFromFile(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01", "arena.json"), reg);
         if (arena.Success && arena.Value is not null)
             _stage.SetArena(arena.Value);
-        _stage.LoadStageAssets(Path.Combine(assetsRoot, "Stages", "cloud_pavilion_01"));
+        _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _stage.SyncCameraX(_camera.Position.X);
 
         BuildUi();
+        _charSelectPanel.InitializeAssets(_assetsRoot);
 
         if (cfg.OpenModeSelectOnMenu)
         {
@@ -76,10 +87,18 @@ public partial class MainMenuController : Node2D
             _safeArea.ToggleSimulate20x9();
             return;
         }
+        if (_charSelectPanel.Visible)
+        {
+            _charSelectPanel.HandleKey(key.Keycode);
+            return;
+        }
         if (key.Keycode == Key.Escape)
         {
             if (_settingsPanel.Visible || _aiSubPanel.Visible)
+            {
+                GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel();
                 ShowMainPanel();
+            }
             return;
         }
         if (key.Keycode is Key.W or Key.Up) MoveFocus(-1);
@@ -133,24 +152,22 @@ public partial class MainMenuController : Node2D
         sub.AddThemeColorOverride("font_color", new Color(0.55f, 0.80f, 0.84f));
         frame.AddChild(sub);
 
-        var card = new PanelContainer { CustomMinimumSize = new Vector2(214, 0) };
-        card.AddThemeStyleboxOverride("panel", MakeCardStyle());
-        frame.AddChild(card);
+        _card = new PanelContainer { CustomMinimumSize = new Vector2(214, 0) };
+        _card.AddThemeStyleboxOverride("panel", MakeCardStyle());
+        frame.AddChild(_card);
 
         var cardBody = new VBoxContainer();
         cardBody.AddThemeConstantOverride("separation", 4);
-        card.AddChild(cardBody);
+        _card.AddChild(cardBody);
 
         _mainPanel = new VBoxContainer();
         _mainPanel.AddThemeConstantOverride("separation", 3);
         cardBody.AddChild(_mainPanel);
 
-        _btnCharToggle = AddMenuButton(_mainPanel, "", ToggleCharacter);
-        RefreshCharButton();
-        _btnBoss = AddMenuButton(_mainPanel, "Đấu Boss (PvE 2-Phase)", () => LaunchBattle(BattleMode.PvEBoss, vsAi: false, "boss_phase_1"));
+        _btnBoss = AddMenuButton(_mainPanel, "Đấu Boss (PvE 2-Phase)", () => OpenCharacterSelect(BattleMode.PvEBoss, vsAi: false, "boss_phase_1"));
         AddMenuButton(_mainPanel, "Đấu Máy (vs AI)", ShowAiPanel);
-        AddMenuButton(_mainPanel, "Đối Kháng 2 Người (Local PvP)", () => LaunchBattle(BattleMode.PvPLocal, vsAi: false, "normal"));
-        AddMenuButton(_mainPanel, "Phòng Tập (Training Room)", () => LaunchBattle(BattleMode.Training, vsAi: false, "normal"));
+        AddMenuButton(_mainPanel, "Đối Kháng 2 Người (Local PvP)", () => OpenCharacterSelect(BattleMode.PvPLocal, vsAi: false, "normal"));
+        AddMenuButton(_mainPanel, "Phòng Tập (Training Room)", () => OpenCharacterSelect(BattleMode.Training, vsAi: false, "normal"));
         AddMenuButton(_mainPanel, "Cài Đặt", ShowSettingsPanel);
         AddMenuButton(_mainPanel, "Thoát", () => GetTree().Quit());
 
@@ -163,63 +180,72 @@ public partial class MainMenuController : Node2D
         aiTitle.AddThemeColorOverride("font_color", new Color(0.86f, 0.78f, 0.45f));
         _aiSubPanel.AddChild(aiTitle);
 
-        _btnAiEasy = AddMenuButton(_aiSubPanel, "Dễ (Easy)", () => LaunchBattle(BattleMode.PvPLocal, vsAi: true, "easy"));
-        AddMenuButton(_aiSubPanel, "Thường (Normal)", () => LaunchBattle(BattleMode.PvPLocal, vsAi: true, "normal"));
-        AddMenuButton(_aiSubPanel, "Khó (Hard)", () => LaunchBattle(BattleMode.PvPLocal, vsAi: true, "hard"));
-        AddMenuButton(_aiSubPanel, "Quay lại", ShowMainPanel);
+        _btnAiEasy = AddMenuButton(_aiSubPanel, "Dễ (Easy)", () => OpenCharacterSelect(BattleMode.PvPLocal, vsAi: true, "easy"));
+        AddMenuButton(_aiSubPanel, "Thường (Normal)", () => OpenCharacterSelect(BattleMode.PvPLocal, vsAi: true, "normal"));
+        AddMenuButton(_aiSubPanel, "Khó (Hard)", () => OpenCharacterSelect(BattleMode.PvPLocal, vsAi: true, "hard"));
+        AddMenuButton(_aiSubPanel, "Quay lại", () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); ShowMainPanel(); });
+
+        _charSelectPanel = new CharacterSelectPanel { Visible = false };
+        _charSelectPanel.MatchConfirmed += LaunchBattleWithCharacters;
+        _charSelectPanel.BackRequested += ShowMainPanel;
+        frame.AddChild(_charSelectPanel);
 
         _settingsPanel = new SettingsPanelView { Visible = false };
         _settingsPanel.VfxQualityChanged += isHigh => _vfxQuality.SetQuality(isHigh);
         _settingsPanel.SafeAreaToggled += on => _safeArea.SetSimulate20x9(on);
-        _settingsPanel.BackRequested += ShowMainPanel;
+        _settingsPanel.BackRequested += () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); ShowMainPanel(); };
         frame.AddChild(_settingsPanel);
     }
 
-    private void ToggleCharacter()
+    private void OpenCharacterSelect(BattleMode mode, bool vsAi, string aiDifficulty)
     {
-        var cfg = GameSessionConfig.GetOrCreateFallback();
-        cfg.SelectedCharacterId = cfg.SelectedCharacterId == "dark_sword_01" ? "sword_cultivator_01" : "dark_sword_01";
-        RefreshCharButton();
-    }
-
-    private void RefreshCharButton()
-    {
-        var cfg = GameSessionConfig.GetOrCreateFallback();
-        string label = cfg.SelectedCharacterId == "dark_sword_01" ? "Hắc Kiếm Tu" : "Thanh Vân Kiếm Tu";
-        _btnCharToggle.Text = $"Nhân vật: {label} (⇄)";
+        _pendingMode = mode;
+        _pendingVsAi = vsAi;
+        _pendingAiDifficulty = aiDifficulty;
+        _card.Visible = false;
+        _settingsPanel.Visible = false;
+        _charSelectPanel.Open(mode, vsAi, aiDifficulty);
     }
 
     private void ShowMainPanel()
     {
+        _card.Visible = true;
         _mainPanel.Visible = true;
         _aiSubPanel.Visible = false;
+        _charSelectPanel.Visible = false;
         _settingsPanel.Visible = false;
         _btnBoss.GrabFocus();
     }
 
     private void ShowAiPanel()
     {
+        _card.Visible = true;
         _mainPanel.Visible = false;
         _aiSubPanel.Visible = true;
+        _charSelectPanel.Visible = false;
         _settingsPanel.Visible = false;
         _btnAiEasy.GrabFocus();
     }
 
     private void ShowSettingsPanel()
     {
+        _card.Visible = false;
         _mainPanel.Visible = false;
         _aiSubPanel.Visible = false;
+        _charSelectPanel.Visible = false;
         _settingsPanel.RefreshFromConfig();
         _settingsPanel.Visible = true;
         _settingsPanel.FocusFirst();
     }
 
-    private void LaunchBattle(BattleMode mode, bool vsAi, string aiDifficulty)
+    private void LaunchBattleWithCharacters(string p1Id, string p2Id)
     {
         var cfg = GameSessionConfig.GetOrCreateFallback();
-        cfg.SelectedBattleMode = mode;
-        cfg.VsAiEnabled = vsAi;
-        cfg.AiDifficulty = aiDifficulty;
+        cfg.SelectedBattleMode = _pendingMode;
+        cfg.VsAiEnabled = _pendingVsAi;
+        cfg.AiDifficulty = _pendingAiDifficulty;
+        cfg.P1CharacterId = p1Id;
+        cfg.P2CharacterId = p2Id;
         GetTree().ChangeSceneToFile(BattleScenePath);
     }
 
@@ -235,6 +261,7 @@ public partial class MainMenuController : Node2D
         var focused = GetViewport().GuiGetFocusOwner() as Button;
         int idx = focused is not null ? buttons.IndexOf(focused) : -1;
         int next = idx < 0 ? 0 : (idx + dir + buttons.Count) % buttons.Count;
+        if (next != idx) GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiMove();
         buttons[next].GrabFocus();
     }
 
@@ -253,7 +280,11 @@ public partial class MainMenuController : Node2D
         btn.AddThemeStyleboxOverride("normal", MakeBtnStyle(new Color(0.10f, 0.16f, 0.21f, 0.88f), new Color(0.32f, 0.48f, 0.56f, 0.85f)));
         btn.AddThemeStyleboxOverride("hover", MakeBtnStyle(new Color(0.16f, 0.26f, 0.30f, 0.94f), new Color(0.85f, 0.72f, 0.36f, 0.90f)));
         btn.AddThemeStyleboxOverride("focus", MakeBtnStyle(new Color(0.16f, 0.26f, 0.30f, 0.94f), new Color(0.88f, 0.76f, 0.40f, 0.90f)));
-        btn.Pressed += onPressed;
+        btn.Pressed += () =>
+        {
+            if (text != "Quay lại") GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            onPressed();
+        };
         parent.AddChild(btn);
         return btn;
     }

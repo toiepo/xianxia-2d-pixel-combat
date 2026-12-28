@@ -63,6 +63,7 @@ public partial class SettingsPanelView : PanelContainer
         _vfxBtn = MakeButton("");
         _vfxBtn.Pressed += () =>
         {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
             var cfg = GameSessionConfig.GetOrCreateFallback();
             cfg.VfxHighQuality = !cfg.VfxHighQuality;
             RefreshLabels();
@@ -73,6 +74,7 @@ public partial class SettingsPanelView : PanelContainer
         _safeBtn = MakeButton("");
         _safeBtn.Pressed += () =>
         {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
             var cfg = GameSessionConfig.GetOrCreateFallback();
             cfg.SimulateSafeArea20x9 = !cfg.SimulateSafeArea20x9;
             RefreshLabels();

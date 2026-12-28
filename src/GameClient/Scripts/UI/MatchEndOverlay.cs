@@ -114,7 +114,9 @@ public partial class MatchEndOverlay : Control
             var focused = GetViewport().GuiGetFocusOwner() as Button;
             int idx = focused is not null ? btns.IndexOf(focused) : -1;
             int dir = keycode is Key.W or Key.Up ? -1 : 1;
-            btns[(idx + dir + btns.Count) % btns.Count].GrabFocus();
+            int next = (idx + dir + btns.Count) % btns.Count;
+            if (next != idx) GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiMove();
+            btns[next].GrabFocus();
         }
         else if (keycode is Key.Enter or Key.Space or Key.J)
         {
@@ -127,7 +129,11 @@ public partial class MatchEndOverlay : Control
     {
         var b = new Button { Text = text, CustomMinimumSize = new Vector2(0, 20), ClipText = false };
         b.AddThemeFontSizeOverride("font_size", 9);
-        b.Pressed += onPressed;
+        b.Pressed += () =>
+        {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            onPressed();
+        };
         parent.AddChild(b);
         return b;
     }

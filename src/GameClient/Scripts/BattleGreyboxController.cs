@@ -70,7 +70,7 @@ public partial class BattleGreyboxController : Node2D
         _p2Sprite = GetNode<CharacterSpriteView>("P2Sprite");
         _fxManager = GetNode<FXManager>("FXManager");
         _cutscene = GetNode<CutsceneManager>("CutsceneManager");
-        _audio = GetNode<AudioManager>("AudioManager");
+        _audio = AudioManager.GetOrCreateFallback();
         _vfxQuality = GetNode<VfxQualityController>("VfxQuality");
         _debugRenderer = GetNode<GreyboxDebugRenderer>("GreyboxDebugRenderer");
         _camera = GetNode<ArenaCameraController>("ArenaCamera");
@@ -82,10 +82,13 @@ public partial class BattleGreyboxController : Node2D
         BuildHudAndOverlays();
 
         _assetsRoot = ResolveAssetsRoot();
-        _audio.LoadSfxFromDirectory(Path.Combine(_assetsRoot, "Audio", "sfx"));
+        _audio.ClearCombatDucking();
+        _audio.SetPauseDuck(false);
+        _audio.ReloadAssets(_assetsRoot);
         _fxManager.SetQuality(cfg.VfxHighQuality);
         _fxManager.LoadVfxAssets(_assetsRoot);
         LoadInitialSimulation(cfg);
+        SyncBgmForCurrentMatch();
         if (_sim is not null)
         {
             _trainingOverlay.Visible = _sim.Match.BattleMode == BattleMode.Training;
@@ -140,7 +143,7 @@ public partial class BattleGreyboxController : Node2D
 
         if (key.Keycode == Key.Escape)
         {
-            if (_trainingOverlay.IsMenuOpen) { _trainingOverlay.CloseMenu(); return; }
+            if (_trainingOverlay.IsMenuOpen) { _audio.PlayUiCancel(); _trainingOverlay.CloseMenu(); return; }
             if (_pauseOverlay.Visible) { _pauseOverlay.HandleEscape(); return; }
             if (_matchEndOverlay.Visible || _sim?.Match.Phase == MatchPhase.MatchEnd) return;
             _pauseOverlay.OpenPause();
@@ -233,6 +236,7 @@ public partial class BattleGreyboxController : Node2D
                     if (_sim.Events.Items[ei].Type == SimulationEventType.BossPhaseChanged)
                     {
                         SyncBossPalette();
+                        _audio.PlayBgm("bgm_boss_p2");
                         _camera.AddShake(5.5f, 0.25f);
                     }
                 }
@@ -254,6 +258,9 @@ public partial class BattleGreyboxController : Node2D
         _p2Sprite.ApplySnapshot(in _sim.P2, _animManifest, dt, _sim.SuperFreezeFrames);
         bool isSuperFreeze = _sim.SuperFreezeFrames > 0;
         bool isHitstop = _sim.P1.HitstopFrames > 0 || _sim.P2.HitstopFrames > 0;
+        _audio.SetSuperFreezeDuck(isSuperFreeze);
+        _audio.SetKoSlowMoDuck(_sim.Match.Phase == MatchPhase.KoSlowMo);
+        _audio.SetPauseDuck(_pauseOverlay.Visible);
         _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase);
         _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt,
             frozen: simFrozen || isSuperFreeze || isHitstop,
@@ -342,8 +349,19 @@ public partial class BattleGreyboxController : Node2D
         _lastReloadMsg = "Rematch started";
     }
 
+    private void SyncBgmForCurrentMatch()
+    {
+        if (_sim is null) return;
+        string track = (_sim.Match.BattleMode == BattleMode.PvEBoss && _sim.Match.BossPhase >= 2)
+            ? "bgm_boss_p2"
+            : "bgm_battle";
+        _audio.PlayBgm(track);
+    }
+
     private void ReturnToMenu(bool openModeSelect)
     {
+        _audio.ClearCombatDucking();
+        _audio.SetPauseDuck(false);
         GameSessionConfig.GetOrCreateFallback().OpenModeSelectOnMenu = openModeSelect;
         GetTree().ChangeSceneToFile(MainMenuScenePath);
     }
@@ -377,27 +395,42 @@ public partial class BattleGreyboxController : Node2D
         _p2Sprite.ResetEffects();
         _camera.ResetEffects();
         _cutscene.ResetState();
+        _audio.ClearCombatDucking();
+        _audio.SetPauseDuck(_pauseOverlay.Visible);
+        SyncBgmForCurrentMatch();
     }
 
     private void LoadInitialSimulation(GameSessionConfig cfg)
     {
+        string p1Id = cfg.P1CharacterId;
+        string p2Id = cfg.SelectedBattleMode == BattleMode.PvEBoss ? "sword_cultivator_01" : cfg.P2CharacterId;
         var arena = JsonDataLoader.LoadArenaFromFile(GetArenaPath(), _registry);
-        var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPath(), _registry);
-        var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPath(), _registry);
-        var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPath(), _registry);
+        var stats1 = JsonDataLoader.LoadStatsFromFile(GetStatsPathFor(p1Id), _registry);
+        var moves1 = JsonDataLoader.LoadMovesetFromFile(GetMovesetPathFor(p1Id), _registry);
+        var projs1 = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPathFor(p1Id), _registry);
+        var stats2 = JsonDataLoader.LoadStatsFromFile(GetStatsPathFor(p2Id), _registry);
+        var moves2 = JsonDataLoader.LoadMovesetFromFile(GetMovesetPathFor(p2Id), _registry);
+        var projs2 = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPathFor(p2Id), _registry);
         var aiRes = AiAndBossJsonLoader.LoadAiProfilesFromFile(GetAiProfilesPath(), _registry);
         var bossRes = AiAndBossJsonLoader.LoadBossConfigFromFile(Path.Combine(_assetsRoot, cfg.BossConfigRelPath), _registry);
 
-        if (!arena.Success || !stats.Success || !moves.Success || !projs.Success)
+        if (!arena.Success || !stats1.Success || !moves1.Success || !projs1.Success)
         {
-            _lastReloadMsg = $"LOAD FAIL: {arena.Error ?? stats.Error ?? moves.Error ?? projs.Error}";
+            _lastReloadMsg = $"LOAD FAIL: {arena.Error ?? stats1.Error ?? moves1.Error ?? projs1.Error}";
             GD.PushError(_lastReloadMsg);
             return;
         }
         if (aiRes.Success && aiRes.Value is not null) _aiProfiles = aiRes.Value;
         if (bossRes.Success && bossRes.Value is not null) _bossConfig = bossRes.Value;
 
-        _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, projs.Value!);
+        var mergedProjs = projs2.Success && projs2.Value is not null
+            ? ProjectileCatalogData.Merge(projs1.Value!, projs2.Value)
+            : projs1.Value!;
+        var p2StatsVal = stats2.Success ? stats2.Value : stats1.Value;
+        var p2MovesVal = moves2.Success ? moves2.Value : moves1.Value;
+
+        _sim = new BattleSimulation(arena.Value!, stats1.Value!, moves1.Value!, _registry, CombatMode.Pvp, mergedProjs,
+            p2Stats: p2StatsVal, p2Moveset: p2MovesVal);
         _testMode = cfg.SelectedBattleMode == BattleMode.PvEBoss ? QuickTestMode.BossPvE
             : cfg.SelectedBattleMode == BattleMode.Training ? QuickTestMode.TrainingGuard
             : cfg.VsAiEnabled ? (cfg.AiDifficulty == "easy" ? QuickTestMode.AiEasy : cfg.AiDifficulty == "hard" ? QuickTestMode.AiHard : QuickTestMode.AiNormal)
@@ -407,7 +440,7 @@ public partial class BattleGreyboxController : Node2D
         _stage.SetArena(arena.Value!);
         _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _debugRenderer.SetSimulation(_sim);
-        ReloadAnimationAssets(moves.Value!);
+        ReloadAnimationAssets(moves1.Value!);
     }
 
     private void ApplySessionMode(GameSessionConfig cfg)
@@ -450,12 +483,18 @@ public partial class BattleGreyboxController : Node2D
 
     private void TryHotReload()
     {
+        var cfg = GameSessionConfig.GetOrCreateFallback();
+        string p1Id = cfg.P1CharacterId;
+        string p2Id = cfg.SelectedBattleMode == BattleMode.PvEBoss ? "sword_cultivator_01" : cfg.P2CharacterId;
         var arena = JsonDataLoader.LoadArenaFromFile(GetArenaPath(), _registry);
-        var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPath(), _registry);
-        var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPath(), _registry);
-        var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPath(), _registry);
+        var stats = JsonDataLoader.LoadStatsFromFile(GetStatsPathFor(p1Id), _registry);
+        var moves = JsonDataLoader.LoadMovesetFromFile(GetMovesetPathFor(p1Id), _registry);
+        var projs = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPathFor(p1Id), _registry);
+        var stats2 = JsonDataLoader.LoadStatsFromFile(GetStatsPathFor(p2Id), _registry);
+        var moves2 = JsonDataLoader.LoadMovesetFromFile(GetMovesetPathFor(p2Id), _registry);
+        var projs2 = JsonDataLoader.LoadProjectilesFromFile(GetProjectilesPathFor(p2Id), _registry);
         var aiRes = AiAndBossJsonLoader.LoadAiProfilesFromFile(GetAiProfilesPath(), _registry);
-        var bossRes = AiAndBossJsonLoader.LoadBossConfigFromFile(Path.Combine(_assetsRoot, GameSessionConfig.GetOrCreateFallback().BossConfigRelPath), _registry);
+        var bossRes = AiAndBossJsonLoader.LoadBossConfigFromFile(Path.Combine(_assetsRoot, cfg.BossConfigRelPath), _registry);
 
         if (!arena.Success || !stats.Success || !moves.Success || !projs.Success)
         {
@@ -466,12 +505,19 @@ public partial class BattleGreyboxController : Node2D
         if (aiRes.Success && aiRes.Value is not null) _aiProfiles = aiRes.Value;
         if (bossRes.Success && bossRes.Value is not null) _bossConfig = bossRes.Value;
 
-        if (_sim is null) _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, projs.Value!);
-        else _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, projs.Value!, _aiProfiles, _bossConfig);
+        var mergedProjs = projs2.Success && projs2.Value is not null
+            ? ProjectileCatalogData.Merge(projs.Value!, projs2.Value)
+            : projs.Value!;
+        var p2StatsVal = stats2.Success ? stats2.Value : stats.Value;
+        var p2MovesVal = moves2.Success ? moves2.Value : moves.Value;
+
+        if (_sim is null) _sim = new BattleSimulation(arena.Value!, stats.Value!, moves.Value!, _registry, CombatMode.Pvp, mergedProjs, p2Stats: p2StatsVal, p2Moveset: p2MovesVal);
+        else _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, mergedProjs, _aiProfiles, _bossConfig, p2StatsVal, p2MovesVal);
 
         _stage.SetArena(arena.Value!);
         _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _fxManager.LoadVfxAssets(_assetsRoot);
+        _audio.ReloadAssets(_assetsRoot);
         string animErr = ReloadAnimationAssets(moves.Value!);
         SyncBossPalette();
         _lastReloadMsg = string.IsNullOrEmpty(animErr) ? $"Hot-Reload OK (tick {_sim.Tick})" : $"Data OK, Anim ERR: {animErr}";
@@ -481,15 +527,11 @@ public partial class BattleGreyboxController : Node2D
     {
         if (_sim is null) return;
         var cfg = GameSessionConfig.GetOrCreateFallback();
-        if (cfg.SelectedCharacterId == "dark_sword_01")
-        {
-            _p1Sprite.ApplyPaletteOverride(new PaletteTintData(110, 62, 168, 720, 175, 130, 255));
-        }
-        else
-        {
-            if (_charSheet is not null && _animManifest is not null)
-                _p1Sprite.ConfigureVisuals(_charSheet, _animManifest, isP2: false);
-        }
+        var p1Entry = CharacterRoster.FindById(cfg.P1CharacterId);
+        if (p1Entry.PaletteOverride.HasValue)
+            _p1Sprite.ApplyPaletteOverride(p1Entry.PaletteOverride.Value);
+        else if (_charSheet is not null && _animManifest is not null)
+            _p1Sprite.ConfigureVisuals(_charSheet, _animManifest, isP2: false);
 
         if (_sim.Match.BattleMode == BattleMode.PvEBoss && _bossConfig is not null)
         {
@@ -499,7 +541,11 @@ public partial class BattleGreyboxController : Node2D
         }
         else
         {
-            _p2Sprite.RestoreDefaultP2Palette();
+            var p2Entry = CharacterRoster.FindById(cfg.P2CharacterId);
+            if (!string.Equals(cfg.P2CharacterId, cfg.P1CharacterId, StringComparison.OrdinalIgnoreCase) && p2Entry.PaletteOverride.HasValue)
+                _p2Sprite.ApplyPaletteOverride(p2Entry.PaletteOverride.Value);
+            else
+                _p2Sprite.RestoreDefaultP2Palette();
             _stage.SetBloodMoon(false, immediate: true);
         }
     }
@@ -531,10 +577,10 @@ public partial class BattleGreyboxController : Node2D
     }
 
     private string ResolveAssetsRoot() => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
-    private string GetCharDir() => Path.Combine(_assetsRoot, "Characters", GameSessionConfig.GetOrCreateFallback().SelectedCharacterId);
+    private string GetCharDir(string charId) => Path.Combine(_assetsRoot, "Characters", charId);
     private string GetArenaPath() => Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01", "arena.json");
-    private string GetStatsPath() => Path.Combine(GetCharDir(), "stats.json");
-    private string GetMovesetPath() => Path.Combine(GetCharDir(), "moveset.json");
-    private string GetProjectilesPath() => Path.Combine(GetCharDir(), "projectiles.json");
+    private string GetStatsPathFor(string charId) => Path.Combine(GetCharDir(charId), "stats.json");
+    private string GetMovesetPathFor(string charId) => Path.Combine(GetCharDir(charId), "moveset.json");
+    private string GetProjectilesPathFor(string charId) => Path.Combine(GetCharDir(charId), "projectiles.json");
     private string GetAiProfilesPath() => Path.Combine(_assetsRoot, "Data", "ai_profiles.json");
 }

@@ -59,6 +59,8 @@ public sealed class BattleSimulation
     public ArenaData Arena { get; private set; }
     public CharacterStatsData Stats { get; private set; }
     public MovesetData Moveset { get; private set; }
+    public CharacterStatsData P2Stats { get; private set; }
+    public MovesetData P2Moveset { get; private set; }
     public ProjectileCatalogData ProjectileCatalog { get; private set; }
     public AiProfileCatalogData AiProfiles { get; private set; } = AiProfileCatalogData.Empty;
     public BossConfigData? BossConfig { get; private set; }
@@ -99,11 +101,15 @@ public sealed class BattleSimulation
         StringIdRegistry registry,
         CombatMode mode = CombatMode.Pvp,
         ProjectileCatalogData? projectileCatalog = null,
-        uint rngSeed = DefaultRngSeed)
+        uint rngSeed = DefaultRngSeed,
+        CharacterStatsData? p2Stats = null,
+        MovesetData? p2Moveset = null)
     {
         Arena = arena;
         Stats = stats;
         Moveset = moveset;
+        P2Stats = p2Stats ?? stats;
+        P2Moveset = p2Moveset ?? moveset;
         ProjectileCatalog = projectileCatalog ?? ProjectileCatalogData.Empty;
         Registry = registry;
         Mode = mode;
@@ -148,9 +154,10 @@ public sealed class BattleSimulation
         MatchFlowController.InitializeMatch(ref Match, Match.BattleMode, Match.EnableRoundIntro);
 
         var modeStats = Stats.GetStats(Mode);
+        var p2ModeStats = P2Stats.GetStats(Mode);
         int bossMaxHp = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null ? BossConfig.MaxHp : 0;
         MatchFlowController.ResetFighterForRound(ref P1, 0, Arena.SpawnP1, in modeStats, 0, 0);
-        MatchFlowController.ResetFighterForRound(ref P2, 1, Arena.SpawnP2, in modeStats, bossMaxHp, 0);
+        MatchFlowController.ResetFighterForRound(ref P2, 1, Arena.SpawnP2, in p2ModeStats, bossMaxHp, 0);
     }
 
     public uint NextRng()
@@ -187,7 +194,7 @@ public sealed class BattleSimulation
                 var dm = Match.BattleMode == BattleMode.Training ? TrainingDummyMode : DummyMode.AiControlled;
                 uint rng = RngState;
                 p2 = DeterministicAiController.GenerateInput(ref AiP2, in P2, in P1, in Projectiles,
-                    Arena, Moveset, ProjectileCatalog, p2Prof, dm, ref rng, nextTick);
+                    Arena, P2Moveset, ProjectileCatalog, p2Prof, dm, ref rng, nextTick);
                 RngState = rng;
             }
         }
@@ -217,7 +224,7 @@ public sealed class BattleSimulation
 
         bool shouldStepCombat = MatchFlowController.TryStepPhaseGate(
             ref Match, ref P1, ref P2, ref Projectiles, ref _roundTimerFrames, ref _superFreezeFrames,
-            Arena, Stats, Mode, BossConfig, ref Events, emitEvents, Tick, out bool roundResetTriggered);
+            Arena, Stats, Mode, BossConfig, ref Events, emitEvents, Tick, out bool roundResetTriggered, P2Stats);
         if (roundResetTriggered)
         {
             AiP1 = default;
@@ -229,7 +236,7 @@ public sealed class BattleSimulation
             if (Match.Phase is MatchPhase.RoundEnd or MatchPhase.MatchEnd)
             {
                 CombatHFSM.StepPoseOnly(ref P1, Arena, Stats, Mode);
-                CombatHFSM.StepPoseOnly(ref P2, Arena, Stats, Mode);
+                CombatHFSM.StepPoseOnly(ref P2, Arena, P2Stats, Mode);
             }
             return;
         }
@@ -246,7 +253,7 @@ public sealed class BattleSimulation
         var p2PrevPos = P2.Position;
         CombatHFSM.Step(ref P1, p1Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
             ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf1, opponentPosition: p2PrevPos);
-        CombatHFSM.Step(ref P2, p2Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
+        CombatHFSM.Step(ref P2, p2Input, Arena, P2Stats, P2Moveset, ProjectileCatalog, ref Projectiles,
             ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf2, p2CdScale, opponentPosition: p1PrevPos);
 
         int maxSf = System.Math.Max(sf1, sf2);
@@ -257,9 +264,9 @@ public sealed class BattleSimulation
         CharacterMotor.EnforceMaxSeparation(ref P1, ref P2, Arena, Stats.Pushbox);
 
         // Melee Clash MUST run BEFORE Melee Hitbox vs Hurtbox damage resolution.
-        var clash = MeleeCombatResolver.ResolveMeleeClash(ref P1, ref P2, Moveset, ref Events, emitEvents, Tick);
+        var clash = MeleeCombatResolver.ResolveMeleeClash(ref P1, ref P2, Moveset, ref Events, emitEvents, Tick, P2Moveset);
         if (clash != ClashResult.BothClashed)
-            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Arena, Stats, Moveset, Mode, ref Events, emitEvents, Tick, p2DmgMult, p2QiMult);
+            MeleeCombatResolver.ResolveMeleeHits(ref P1, ref P2, Arena, Stats, Moveset, Mode, ref Events, emitEvents, Tick, p2DmgMult, p2QiMult, P2Stats, P2Moveset);
 
         ProjectileSystem.StepAll(ref Projectiles, ref P1, ref P2, Arena, Stats, ProjectileCatalog, Mode, ref Events, emitEvents, Tick, p2DmgMult);
 
@@ -313,7 +320,7 @@ public sealed class BattleSimulation
             FighterStateId.Blockstun => System.Math.Max(0, f.BlockstunFrames) + System.Math.Max(0, f.HitstopFrames),
             FighterStateId.GuardBreak => System.Math.Max(0, f.GuardBreakFrames) + System.Math.Max(0, f.HitstopFrames),
             FighterStateId.ParryWhiff => System.Math.Max(0, f.ParryTimer),
-            FighterStateId.Move when Moveset.TryGetMove(f.CurrentMoveId, out var m) && m is not null
+            FighterStateId.Move when (f.PlayerIndex == 1 ? P2Moveset : Moveset).TryGetMove(f.CurrentMoveId, out var m) && m is not null
                 => System.Math.Max(0, m.TotalFrames - f.StateFrame) + System.Math.Max(0, f.HitstopFrames),
             _ => 0
         };
@@ -364,11 +371,15 @@ public sealed class BattleSimulation
         MovesetData moveset,
         ProjectileCatalogData? projectileCatalog = null,
         AiProfileCatalogData? aiProfiles = null,
-        BossConfigData? bossConfig = null)
+        BossConfigData? bossConfig = null,
+        CharacterStatsData? p2Stats = null,
+        MovesetData? p2Moveset = null)
     {
         Arena = arena;
         Stats = stats;
         Moveset = moveset;
+        P2Stats = p2Stats ?? stats;
+        P2Moveset = p2Moveset ?? moveset;
         if (projectileCatalog is not null)
             ProjectileCatalog = projectileCatalog;
         if (aiProfiles is not null)
@@ -376,24 +387,27 @@ public sealed class BattleSimulation
         if (bossConfig is not null)
             BossConfig = bossConfig;
 
-        var ms = stats.GetStats(Mode);
+        var ms = Stats.GetStats(Mode);
+        var ms2 = P2Stats.GetStats(Mode);
         ApplyReloadLimits(ref P1, ms, 0);
         int bossMaxHp = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null ? BossConfig.MaxHp : 0;
-        ApplyReloadLimits(ref P2, ms, bossMaxHp);
+        ApplyReloadLimits(ref P2, ms2, bossMaxHp);
     }
 
     public FighterDebugView GetFighterDebugView(int index)
     {
         ref readonly var f = ref (index == 0 ? ref P1 : ref P2);
+        var fStats = index == 1 ? P2Stats : Stats;
+        var fMoves = index == 1 ? P2Moveset : Moveset;
         var stateLabel = f.State == FighterStateId.Move && f.CurrentMoveId != 0
             ? Registry.GetName(f.CurrentMoveId)
             : f.State.ToString().ToLowerInvariant();
-        var animStateName = f.State == FighterStateId.Move && Moveset.TryGetMove(f.CurrentMoveId, out var animMove) && animMove is not null
+        var animStateName = f.State == FighterStateId.Move && fMoves.TryGetMove(f.CurrentMoveId, out var animMove) && animMove is not null
             ? Registry.GetName(animMove.AnimStateId)
             : stateLabel;
 
         var hitboxes = new List<FixedRect>();
-        if (f.State == FighterStateId.Move && Moveset.TryGetMove(f.CurrentMoveId, out var move) && move is not null)
+        if (f.State == FighterStateId.Move && fMoves.TryGetMove(f.CurrentMoveId, out var move) && move is not null)
         {
             foreach (var ev in move.TimelineEvents)
                 if (ev.Type == TimelineEventType.Hitbox && f.StateFrame >= ev.StartFrame && f.StateFrame <= ev.EndFrame)
@@ -407,8 +421,8 @@ public sealed class BattleSimulation
             Hp = f.Hp, MaxHp = f.MaxHp, Qi = f.Qi, MaxQi = f.MaxQi,
             GuardHp = f.GuardHp, MaxGuard = f.MaxGuard, ComboCount = f.ComboCount, JuggleHits = f.JuggleHits,
             HitstopFrames = f.HitstopFrames, IsInvulnerable = f.IsInvulnerable,
-            Pushbox = FixedRect.FromBoxDef(f.Position, f.Facing, Stats.Pushbox),
-            Hurtbox = FixedRect.FromBoxDef(f.Position, f.Facing, Stats.DefaultHurtbox),
+            Pushbox = FixedRect.FromBoxDef(f.Position, f.Facing, fStats.Pushbox),
+            Hurtbox = FixedRect.FromBoxDef(f.Position, f.Facing, fStats.DefaultHurtbox),
             ActiveHitboxes = hitboxes.ToArray()
         };
     }

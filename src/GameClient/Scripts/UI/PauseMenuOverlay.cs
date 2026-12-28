@@ -90,13 +90,13 @@ public partial class PauseMenuOverlay : Control
         info.AddThemeColorOverride("font_color", new Color(0.84f, 0.88f, 0.90f));
         cv.AddChild(info);
 
-        _btnControlsBack = AddBtn(cv, "Quay lại", ShowMain);
+        _btnControlsBack = AddBtn(cv, "Quay lại", () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); ShowMain(); });
 
         // Shared Settings subpanel
         _settingsCard = new SettingsPanelView { Visible = false };
         _settingsCard.VfxQualityChanged += h => VfxQualityChanged?.Invoke(h);
         _settingsCard.SafeAreaToggled += s => SafeAreaToggled?.Invoke(s);
-        _settingsCard.BackRequested += ShowMain;
+        _settingsCard.BackRequested += () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); ShowMain(); };
         center.AddChild(_settingsCard);
     }
 
@@ -110,6 +110,7 @@ public partial class PauseMenuOverlay : Control
 
     public bool HandleEscape()
     {
+        GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel();
         if (_controlsCard.Visible || _settingsCard.Visible)
         {
             ShowMain();
@@ -132,7 +133,9 @@ public partial class PauseMenuOverlay : Control
             var focused = GetViewport().GuiGetFocusOwner() as Button;
             int idx = focused is not null ? btns.IndexOf(focused) : -1;
             int dir = keycode is Key.W or Key.Up ? -1 : 1;
-            btns[(idx + dir + btns.Count) % btns.Count].GrabFocus();
+            int next = (idx + dir + btns.Count) % btns.Count;
+            if (next != idx) GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiMove();
+            btns[next].GrabFocus();
         }
         else if (keycode is Key.Enter or Key.Space or Key.J)
         {
@@ -170,7 +173,11 @@ public partial class PauseMenuOverlay : Control
     {
         var b = new Button { Text = text, CustomMinimumSize = new Vector2(0, 19), ClipText = false };
         b.AddThemeFontSizeOverride("font_size", 8);
-        b.Pressed += onPressed;
+        b.Pressed += () =>
+        {
+            if (text != "Quay lại") GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            onPressed();
+        };
         parent.AddChild(b);
         return b;
     }

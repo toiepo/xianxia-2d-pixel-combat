@@ -111,14 +111,19 @@ public partial class TrainingOverlayController : Control
         AddSmallBtn(resetRow, "Góc trái", () => PositionResetRequested?.Invoke(TrainingResetPreset.LeftCorner));
         AddSmallBtn(resetRow, "Góc phải", () => PositionResetRequested?.Invoke(TrainingResetPreset.RightCorner));
 
-        AddSmallBtn(v, "Đóng", CloseMenu);
+        AddSmallBtn(v, "Đóng", () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); CloseMenu(); });
     }
 
     public void ToggleMenu()
     {
-        if (_menuPanel.Visible) CloseMenu();
+        if (_menuPanel.Visible)
+        {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel();
+            CloseMenu();
+        }
         else
         {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
             _menuPanel.Visible = true;
             _firstMenuBtn?.GrabFocus();
         }
@@ -192,7 +197,11 @@ public partial class TrainingOverlayController : Control
     {
         var b = new Button { Text = text, SizeFlagsHorizontal = SizeFlags.ExpandFill, CustomMinimumSize = new Vector2(0, 18), ClipText = false };
         b.AddThemeFontSizeOverride("font_size", 7);
-        b.Pressed += onPressed;
+        b.Pressed += () =>
+        {
+            if (text != "Đóng") GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            onPressed();
+        };
         parent.AddChild(b);
         return b;
     }

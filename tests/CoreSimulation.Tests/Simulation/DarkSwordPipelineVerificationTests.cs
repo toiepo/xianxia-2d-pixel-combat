@@ -63,7 +63,7 @@ public class DarkSwordPipelineVerificationTests
     }
 
     [Fact]
-    public void DarkSword01_Skill1_DelayedProjectileBurst_SpawnsTwoStaggeredProjectiles()
+    public void DarkSword01_Skill1_SpawnsSingleFastProjectile()
     {
         var sim = CreateDarkSwordSim(CombatMode.Pvp);
         sim.P1.Position = new FixedVec2(FixedInt.FromInt(-7), FixedInt.Zero);
@@ -88,7 +88,7 @@ public class DarkSwordPipelineVerificationTests
         }
 
         Assert.Equal(1, activeAtFrame10);
-        Assert.Equal(2, activeAtFrame17);
+        Assert.Equal(1, activeAtFrame17);
     }
 
     [Fact]
@@ -116,5 +116,44 @@ public class DarkSwordPipelineVerificationTests
 
         Assert.Equal(0, after - before);
         Assert.Equal(simA.ComputeStateHash(), simB.ComputeStateHash());
+    }
+
+    [Fact]
+    public void DistinctCharacters_P1SwordCultivator_Vs_P2DarkSword_DeterministicAndZeroAlloc()
+    {
+        BattleSimulation CreateCrossMatch()
+        {
+            var reg = new StringIdRegistry();
+            var arena = JsonDataLoader.LoadArenaFromFile(Path.Combine(RepoRoot, "Assets", "Stages", "cloud_pavilion_01", "arena.json"), reg).Value!;
+            var s1 = JsonDataLoader.LoadStatsFromFile(Path.Combine(RepoRoot, "Assets", "Characters", "sword_cultivator_01", "stats.json"), reg).Value!;
+            var m1 = JsonDataLoader.LoadMovesetFromFile(Path.Combine(RepoRoot, "Assets", "Characters", "sword_cultivator_01", "moveset.json"), reg).Value!;
+            var pr1 = JsonDataLoader.LoadProjectilesFromFile(Path.Combine(RepoRoot, "Assets", "Characters", "sword_cultivator_01", "projectiles.json"), reg).Value!;
+            var s2 = JsonDataLoader.LoadStatsFromFile(Path.Combine(RepoRoot, "Assets", "Characters", "dark_sword_01", "stats.json"), reg).Value!;
+            var m2 = JsonDataLoader.LoadMovesetFromFile(Path.Combine(RepoRoot, "Assets", "Characters", "dark_sword_01", "moveset.json"), reg).Value!;
+            var pr2 = JsonDataLoader.LoadProjectilesFromFile(Path.Combine(RepoRoot, "Assets", "Characters", "dark_sword_01", "projectiles.json"), reg).Value!;
+            return new BattleSimulation(arena, s1, m1, reg, CombatMode.Pvp, ProjectileCatalogData.Merge(pr1, pr2), p2Stats: s2, p2Moveset: m2);
+        }
+
+        var a = CreateCrossMatch();
+        var b = CreateCrossMatch();
+        Assert.Equal("sword_cultivator_01", a.Stats.CharacterName);
+        Assert.Equal("dark_sword_01", a.P2Stats.CharacterName);
+
+        var idle = new InputFrame(0, 0, 0, InputButtons.None, InputButtons.None, InputButtons.None);
+        a.Step(in idle, in idle, emitEvents: true);
+        b.Step(in idle, in idle, emitEvents: true);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (int t = 2; t <= 300; t++)
+        {
+            var p1 = t == 10 ? new InputFrame(t, 0, 0, InputButtons.Skill1, InputButtons.Skill1, InputButtons.None) : idle;
+            var p2 = t == 15 ? new InputFrame(t, 0, 0, InputButtons.Skill1, InputButtons.Skill1, InputButtons.None) : idle;
+            a.Step(in p1, in p2, emitEvents: true);
+            b.Step(in p1, in p2, emitEvents: true);
+        }
+        long after = GC.GetAllocatedBytesForCurrentThread();
+
+        Assert.Equal(0, after - before);
+        Assert.Equal(a.ComputeStateHash(), b.ComputeStateHash());
     }
 }

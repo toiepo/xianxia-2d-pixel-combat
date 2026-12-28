@@ -15,8 +15,8 @@
       "is_unblockable": false,
       "is_parryable": true,
       "parry_reflects": true,
-      "pve": { "damage": 95, "hitstun_frames": 14, "blockstun_frames": 9, "hitstop_frames": 4, "chip_damage": 10, "guard_damage": 12 },
-      "pvp": { "damage": 70, "hitstun_frames": 12, "blockstun_frames": 7, "hitstop_frames": 4, "chip_damage": 8, "guard_damage": 10 },
+      "pve": { "damage": 145, "hitstun_frames": 14, "blockstun_frames": 9, "hitstop_frames": 4, "chip_damage": 10, "guard_damage": 12 },
+      "pvp": { "damage": 105, "hitstun_frames": 12, "blockstun_frames": 7, "hitstop_frames": 4, "chip_damage": 8, "guard_damage": 10 },
       "knockback": { "x": 5.0, "y": 1.0 },
       "vfx_id": "sword_wave_vfx",
       "sfx_id": "sword_wave_hit"

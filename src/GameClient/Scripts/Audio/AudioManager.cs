@@ -5,45 +5,190 @@ using Godot;
 namespace GameClient.Audio;
 
 /// <summary>
-/// Manages pooled SFX AudioStreamPlayers on the "SFX" bus and a BGM player on the "BGM" bus.
-/// Loads procedural 16-bit PCM WAV files directly from Assets/Audio/sfx at runtime.
-/// Applies random pitch (0.95..1.05) to normal attack SFX.
+/// Autoload AudioManager persisting across scenes and running during Pause.
+/// - 2-Deck equal-power crossfade BGM (bgm_menu / bgm_battle / bgm_boss_p2) on "BGM" bus.
+/// - Independent Ducking applied directly to Deck A/B VolumeDb (never overrides Settings bus volume).
+/// - Fixed 12-slot polyphonic SFX pool on "SFX" bus with 35ms per-SFX cooldown &amp; oldest-slot steal.
 /// </summary>
 public partial class AudioManager : Node
 {
-    private const int SfxPoolSize = 12;
+    public const int SfxPoolSize = 12;
+    private const ulong SfxCooldownMs = 35;
+    private const float SilentDb = -80f;
 
-    private readonly Dictionary<string, AudioStreamWav> _clips = new(StringComparer.Ordinal);
+    public static AudioManager? Instance { get; private set; }
+
+    private readonly Dictionary<string, AudioStream> _sfxClips = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AudioStream> _bgmClips = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ulong> _sfxLastPlayedMs = new(StringComparer.Ordinal);
     private readonly List<AudioStreamPlayer> _sfxPool = new(SfxPoolSize);
-    private AudioStreamPlayer _bgmPlayer = null!;
+    private readonly long[] _slotStamp = new long[SfxPoolSize];
     private readonly RandomNumberGenerator _rng = new();
-    private int _nextPoolIndex;
+
+    private AudioStreamPlayer _deckA = null!;
+    private AudioStreamPlayer _deckB = null!;
+    private AudioStreamPlayer _activeDeck = null!;
+    private AudioStreamPlayer _outgoingDeck = null!;
+
+    private string _assetsRoot = "";
+    private string _targetTrack = "";
+    private float _crossfadeT = 1f;
+    private float _crossfadeDuration = 0.9f;
+
+    private bool _duckSuperFreeze;
+    private bool _duckKoSlowMo;
+    private bool _duckPause;
+    private float _duckBossTimer;
+    private float _currentDuckDb;
+    private long _playCounter;
+
+    public static AudioManager GetOrCreateFallback()
+    {
+        if (Instance is not null && IsInstanceValid(Instance))
+            return Instance;
+
+        var node = new AudioManager { Name = "AudioManager" };
+        Instance = node;
+        if (Engine.GetMainLoop() is SceneTree tree && tree.Root is not null)
+            tree.Root.AddChild(node);
+        return node;
+    }
+
+    public override void _EnterTree()
+    {
+        if (Instance is not null && Instance != this)
+        {
+            QueueFree();
+            return;
+        }
+        Instance = this;
+        ProcessMode = ProcessModeEnum.Always;
+    }
 
     public override void _Ready()
     {
-        _bgmPlayer = new AudioStreamPlayer { Bus = "BGM" };
-        AddChild(_bgmPlayer);
+        if (Instance != this) return;
+
+        ProcessMode = ProcessModeEnum.Always;
+        _rng.Randomize();
+
+        string bgmBus = AudioServer.GetBusIndex("BGM") >= 0 ? "BGM" : "Master";
+        string sfxBus = AudioServer.GetBusIndex("SFX") >= 0 ? "SFX" : "Master";
+
+        _deckA = new AudioStreamPlayer { Bus = bgmBus, VolumeDb = SilentDb };
+        _deckB = new AudioStreamPlayer { Bus = bgmBus, VolumeDb = SilentDb };
+        AddChild(_deckA);
+        AddChild(_deckB);
+        _activeDeck = _deckA;
+        _outgoingDeck = _deckB;
 
         for (int i = 0; i < SfxPoolSize; i++)
         {
-            var player = new AudioStreamPlayer { Bus = "SFX" };
+            var player = new AudioStreamPlayer { Bus = sfxBus };
             AddChild(player);
             _sfxPool.Add(player);
         }
+
+        _assetsRoot = ResolveAssetsRoot();
+        ReloadAssets(_assetsRoot);
     }
 
-    public void LoadSfxFromDirectory(string sfxDir)
+    public override void _Process(double delta)
     {
-        _clips.Clear();
-        if (!Directory.Exists(sfxDir)) return;
+        float dt = (float)delta;
 
-        foreach (var file in Directory.GetFiles(sfxDir, "*.wav"))
+        if (_duckBossTimer > 0f)
+            _duckBossTimer = System.Math.Max(0f, _duckBossTimer - dt);
+
+        float targetDuck = ComputeTargetDuckDb();
+        float duckRate = targetDuck < _currentDuckDb ? 85f : 28f; // ~0.12s down, ~0.35s recovery
+        _currentDuckDb = Mathf.MoveToward(_currentDuckDb, targetDuck, duckRate * dt);
+
+        if (_crossfadeT < 1f)
         {
-            var wav = LoadPcm16Wav(file);
-            if (wav is not null)
-                _clips[Path.GetFileNameWithoutExtension(file)] = wav;
+            _crossfadeT = Mathf.Min(1f, _crossfadeT + dt / System.Math.Max(0.05f, _crossfadeDuration));
+            float inGain = Mathf.Sin(_crossfadeT * Mathf.Pi * 0.5f);
+            float outGain = Mathf.Cos(_crossfadeT * Mathf.Pi * 0.5f);
+
+            if (_activeDeck.Playing)
+                _activeDeck.VolumeDb = GainToDb(inGain) + _currentDuckDb;
+            if (_outgoingDeck.Playing)
+                _outgoingDeck.VolumeDb = GainToDb(outGain) + _currentDuckDb;
+
+            if (_crossfadeT >= 1f && _outgoingDeck.Playing)
+                _outgoingDeck.Stop();
+        }
+        else if (_activeDeck.Playing)
+        {
+            _activeDeck.VolumeDb = _currentDuckDb;
         }
     }
+
+    public void ReloadAssets(string assetsRoot)
+    {
+        _assetsRoot = assetsRoot;
+        _sfxClips.Clear();
+        _bgmClips.Clear();
+
+        string? sfxDir = AudioStreamLoader.ResolveAudioSubdir(assetsRoot, "SFX", "sfx");
+        if (!string.IsNullOrEmpty(sfxDir) && Directory.Exists(sfxDir))
+        {
+            foreach (var file in Directory.GetFiles(sfxDir))
+            {
+                string ext = Path.GetExtension(file).ToLowerInvariant();
+                if (ext is not (".wav" or ".ogg")) continue;
+                string name = Path.GetFileNameWithoutExtension(file);
+                if (_sfxClips.ContainsKey(name)) continue;
+
+                var stream = AudioStreamLoader.LoadAudio(sfxDir, name, loop: false, resFallbackDir: "res://Assets/Audio/sfx");
+                if (stream is not null)
+                    _sfxClips[name] = stream;
+            }
+        }
+
+        // Smoothly reload active BGM track if playing so F5 Hot-Reload picks up newly dropped files.
+        if (!string.IsNullOrEmpty(_targetTrack) && _activeDeck.Playing)
+            PlayBgm(_targetTrack, fadeSeconds: 0.5f, forceReload: true);
+    }
+
+    public void PlayBgm(string trackName, float fadeSeconds = 0.9f, bool forceReload = false)
+    {
+        if (string.IsNullOrEmpty(trackName)) return;
+        if (!forceReload && trackName == _targetTrack && _activeDeck.Playing)
+            return;
+
+        var stream = GetOrLoadBgm(trackName, forceReload);
+        if (stream is null) return;
+
+        // Guarantee at most 2 decks ever crossfade (stop prior outgoing if switching rapidly).
+        if (_outgoingDeck.Playing)
+            _outgoingDeck.Stop();
+
+        (_activeDeck, _outgoingDeck) = (_outgoingDeck, _activeDeck);
+        _targetTrack = trackName;
+        _crossfadeDuration = System.Math.Max(0.05f, fadeSeconds);
+        _crossfadeT = 0f;
+
+        _activeDeck.Stream = stream;
+        _activeDeck.VolumeDb = SilentDb;
+        _activeDeck.Play();
+    }
+
+    public void SetSuperFreezeDuck(bool active) => _duckSuperFreeze = active;
+    public void SetKoSlowMoDuck(bool active) => _duckKoSlowMo = active;
+    public void SetPauseDuck(bool active) => _duckPause = active;
+    public void TriggerBossPhaseDuck(float durationSec = 0.7f) => _duckBossTimer = System.Math.Max(_duckBossTimer, durationSec);
+
+    public void ClearCombatDucking()
+    {
+        _duckSuperFreeze = false;
+        _duckKoSlowMo = false;
+        _duckBossTimer = 0f;
+    }
+
+    public void PlayUiMove() => PlaySfx("ui_move", randomizePitch: false);
+    public void PlayUiConfirm() => PlaySfx("ui_confirm", randomizePitch: false);
+    public void PlayUiCancel() => PlaySfx("ui_cancel", randomizePitch: false);
 
     public void ConsumeEvents(in SimulationEventBuffer events, StringIdRegistry registry)
     {
@@ -75,47 +220,98 @@ public partial class AudioManager : Node
                 case SimulationEventType.SuperFreeze:
                     PlaySfx("ult_cast_voice", randomizePitch: false);
                     break;
+                case SimulationEventType.RoundStart:
+                    PlaySfx("round_gong", randomizePitch: false);
+                    break;
+                case SimulationEventType.Ko:
+                    PlaySfx("ko_impact", randomizePitch: false);
+                    break;
+                case SimulationEventType.BossPhaseChanged:
+                    PlaySfx("boss_phase2", randomizePitch: false);
+                    TriggerBossPhaseDuck(0.7f);
+                    break;
             }
         }
     }
 
     public void PlaySfx(string name, bool randomizePitch = false)
     {
-        if (!_clips.TryGetValue(name, out var stream)) return;
+        if (string.IsNullOrEmpty(name)) return;
 
-        var player = _sfxPool[_nextPoolIndex];
-        _nextPoolIndex = (_nextPoolIndex + 1) % _sfxPool.Count;
+        ulong nowMs = Time.GetTicksMsec();
+        if (_sfxLastPlayedMs.TryGetValue(name, out ulong lastMs) && nowMs - lastMs < SfxCooldownMs)
+            return;
+
+        var stream = GetOrLoadSfx(name);
+        if (stream is null) return;
+
+        _sfxLastPlayedMs[name] = nowMs;
+        int slot = PickSfxSlot();
+        var player = _sfxPool[slot];
         player.Stream = stream;
-        player.PitchScale = randomizePitch ? _rng.RandfRange(0.95f, 1.05f) : 1.0f;
+        player.PitchScale = randomizePitch ? _rng.RandfRange(0.94f, 1.06f) : 1.0f;
         player.Play();
+        _slotStamp[slot] = ++_playCounter;
     }
 
-    private static AudioStreamWav? LoadPcm16Wav(string path)
+    private int PickSfxSlot()
     {
-        try
+        int oldestIdx = 0;
+        long oldestStamp = long.MaxValue;
+        for (int i = 0; i < _sfxPool.Count; i++)
         {
-            var bytes = File.ReadAllBytes(path);
-            if (bytes.Length < 44) return null;
-            int sampleRate = BitConverter.ToInt32(bytes, 24);
-            int channels = BitConverter.ToInt16(bytes, 22);
-
-            // Standard 44-byte RIFF/PCM header generated by GeneratePlaceholders.ps1
-            int dataOffset = 44;
-            int dataSize = BitConverter.ToInt32(bytes, 40);
-            if (dataOffset + dataSize > bytes.Length)
-                dataSize = bytes.Length - dataOffset;
-
-            var pcm = new byte[dataSize];
-            Buffer.BlockCopy(bytes, dataOffset, pcm, 0, dataSize);
-
-            return new AudioStreamWav
+            if (!_sfxPool[i].Playing)
+                return i;
+            if (_slotStamp[i] < oldestStamp)
             {
-                Format = AudioStreamWav.FormatEnum.Format16Bits,
-                MixRate = sampleRate,
-                Stereo = channels == 2,
-                Data = pcm
-            };
+                oldestStamp = _slotStamp[i];
+                oldestIdx = i;
+            }
         }
-        catch { return null; }
+        return oldestIdx;
+    }
+
+    private AudioStream? GetOrLoadSfx(string name)
+    {
+        if (_sfxClips.TryGetValue(name, out var cached))
+            return cached;
+
+        var synth = ProceduralAudioSynth.CreateSfx(name);
+        if (synth is not null)
+            _sfxClips[name] = synth;
+        return synth;
+    }
+
+    private AudioStream? GetOrLoadBgm(string trackName, bool forceReload)
+    {
+        if (!forceReload && _bgmClips.TryGetValue(trackName, out var cached))
+            return cached;
+
+        string? bgmDir = AudioStreamLoader.ResolveAudioSubdir(_assetsRoot, "BGM", "bgm");
+        var stream = AudioStreamLoader.LoadAudio(bgmDir ?? "", trackName, loop: true, resFallbackDir: "res://Assets/Audio/bgm")
+            ?? ProceduralAudioSynth.CreateBgmLoop(trackName);
+
+        if (stream is not null)
+            _bgmClips[trackName] = stream;
+        return stream;
+    }
+
+    private float ComputeTargetDuckDb()
+    {
+        float target = 0f;
+        if (_duckKoSlowMo || _duckBossTimer > 0f) target = Mathf.Min(target, -10f);
+        if (_duckSuperFreeze) target = Mathf.Min(target, -9f);
+        if (_duckPause) target = Mathf.Min(target, -7f);
+        return target;
+    }
+
+    private static float GainToDb(float gain)
+        => Mathf.LinearToDb(Mathf.Max(gain, 0.0001f));
+
+    private static string ResolveAssetsRoot()
+    {
+        string projRoot = ProjectSettings.GlobalizePath("res://");
+        string repoAssets = Path.GetFullPath(Path.Combine(projRoot, "..", "..", "Assets"));
+        return Directory.Exists(repoAssets) ? repoAssets : projRoot;
     }
 }

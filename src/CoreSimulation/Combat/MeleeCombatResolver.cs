@@ -75,14 +75,16 @@ public static class MeleeCombatResolver
         MovesetData moveset,
         ref SimulationEventBuffer events,
         bool emitEvents,
-        int currentTick)
+        int currentTick,
+        MovesetData? p2Moveset = null)
     {
+        var m2Set = p2Moveset ?? moveset;
         if (p1.State != FighterStateId.Move || p2.State != FighterStateId.Move)
             return ClashResult.None;
         if (p1.HitstopFrames > 0 || p2.HitstopFrames > 0)
             return ClashResult.None;
         if (!moveset.TryGetMove(p1.CurrentMoveId, out var m1) || m1 is null) return ClashResult.None;
-        if (!moveset.TryGetMove(p2.CurrentMoveId, out var m2) || m2 is null) return ClashResult.None;
+        if (!m2Set.TryGetMove(p2.CurrentMoveId, out var m2) || m2 is null) return ClashResult.None;
 
         if (!ActiveHitboxesOverlap(in p1, m1, in p2, m2))
             return ClashResult.None;
@@ -134,14 +136,19 @@ public static class MeleeCombatResolver
         bool emitEvents,
         int currentTick,
         FixedInt p2DamageMultiplier = default,
-        FixedInt p2QiGainMultiplier = default)
+        FixedInt p2QiGainMultiplier = default,
+        CharacterStatsData? p2StatsData = null,
+        MovesetData? p2Moveset = null)
     {
-        var baseStats = statsData.GetStats(mode);
+        var p2S = p2StatsData ?? statsData;
+        var p2M = p2Moveset ?? moveset;
+        var p1Stats = statsData.GetStats(mode);
+        var p2Base = p2S.GetStats(mode);
         var p2Stats = p2DamageMultiplier.Raw > 0
-            ? baseStats with { DamageMultiplier = baseStats.DamageMultiplier * p2DamageMultiplier }
-            : baseStats;
-        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, statsData.DefaultHurtbox, baseStats, p2Stats, moveset, mode, ref events, emitEvents, currentTick, default);
-        TryApplyHit(ref p2, ref p1, arena, statsData.Pushbox, statsData.DefaultHurtbox, p2Stats, baseStats, moveset, mode, ref events, emitEvents, currentTick, p2QiGainMultiplier);
+            ? p2Base with { DamageMultiplier = p2Base.DamageMultiplier * p2DamageMultiplier }
+            : p2Base;
+        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, p2S.DefaultHurtbox, p1Stats, p2Stats, moveset, mode, ref events, emitEvents, currentTick, default);
+        TryApplyHit(ref p2, ref p1, arena, p2S.Pushbox, statsData.DefaultHurtbox, p2Stats, p1Stats, p2M, mode, ref events, emitEvents, currentTick, p2QiGainMultiplier);
     }
 
     private static bool ActiveHitboxesOverlap(

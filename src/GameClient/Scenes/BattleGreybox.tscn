@@ -8,7 +8,6 @@
 [ext_resource type="Script" uid="uid://ccg6hjjo80kwa" path="res://Scripts/Animation/CharacterSpriteView.cs" id="6_char"]
 [ext_resource type="Script" uid="uid://cxthjyo4i7r0" path="res://Scripts/Vfx/FXManager.cs" id="7_fx"]
 [ext_resource type="Script" uid="uid://p8xk7ygc12fi" path="res://Scripts/Cutscene/CutsceneManager.cs" id="8_cut"]
-[ext_resource type="Script" uid="uid://cnbwreogpmmlm" path="res://Scripts/Audio/AudioManager.cs" id="9_aud"]
 [ext_resource type="Script" uid="uid://c4s0vqnamj4x0" path="res://Scripts/Rendering/VfxQualityController.cs" id="10_vfxq"]
 
 [node name="BattleGreybox" type="Node2D" unique_id=1394322269]
@@ -34,9 +33,6 @@ script = ExtResource("7_fx")
 
 [node name="CutsceneManager" type="Node" parent="." unique_id=1454020221]
 script = ExtResource("8_cut")
-
-[node name="AudioManager" type="Node" parent="." unique_id=2063395929]
-script = ExtResource("9_aud")
 
 [node name="GreyboxDebugRenderer" type="Node2D" parent="." unique_id=1012515547]
 script = ExtResource("3_draw")
