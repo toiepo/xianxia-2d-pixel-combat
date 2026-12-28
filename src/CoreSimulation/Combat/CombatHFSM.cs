@@ -26,7 +26,8 @@ public static class CombatHFSM
         bool emitEvents,
         int currentTick,
         out int triggeredSuperFreeze,
-        FixedInt cooldownScale = default)
+        FixedInt cooldownScale = default,
+        FixedVec2 opponentPosition = default)
     {
         triggeredSuperFreeze = 0;
         var stats = statsData.GetStats(mode);
@@ -82,7 +83,7 @@ public static class CombatHFSM
             case FighterStateId.Move:
                 StepMove(ref fighter, input, arena, statsData.Pushbox, stats, moveset, projectilesCatalog,
                     ref projectiles, ref nextProjectileInstanceId, mode, ref nextMoveInstanceId,
-                    ref events, emitEvents, currentTick, cooldownScale, out triggeredSuperFreeze);
+                    ref events, emitEvents, currentTick, cooldownScale, opponentPosition, out triggeredSuperFreeze);
                 break;
 
             case FighterStateId.Idle or FighterStateId.Run or FighterStateId.JumpUp or FighterStateId.Fall:
@@ -137,6 +138,7 @@ public static class CombatHFSM
         bool emitEvents,
         int currentTick,
         FixedInt cooldownScale,
+        FixedVec2 opponentPosition,
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
@@ -163,7 +165,7 @@ public static class CombatHFSM
         }
 
         ApplyTimelineEvents(ref fighter, move, arena, projectilesCatalog, ref projectiles, ref nextProjectileInstanceId,
-            ref events, emitEvents, currentTick, out triggeredSuperFreeze);
+            ref events, emitEvents, currentTick, opponentPosition, out triggeredSuperFreeze);
         CharacterMotor.Step(ref fighter, input, arena, pushbox, stats, allowHorizontalControl: false);
     }
 
@@ -351,6 +353,7 @@ public static class CombatHFSM
         ref SimulationEventBuffer events,
         bool emitEvents,
         int currentTick,
+        FixedVec2 opponentPosition,
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
@@ -370,7 +373,7 @@ public static class CombatHFSM
 
                 case TimelineEventType.SpawnProjectile when fighter.StateFrame == ev.Frame:
                     ProjectileSystem.Spawn(ref projectiles, ref nextProjectileInstanceId, in fighter, in arena,
-                        projectilesCatalog, ev.AssetId, ev.SpawnAnchor, ev.OffsetX, ev.OffsetY);
+                        projectilesCatalog, ev.AssetId, ev.SpawnAnchor, ev.OffsetX, ev.OffsetY, opponentPosition);
                     break;
 
                 case TimelineEventType.Vfx when fighter.StateFrame == ev.Frame && emitEvents:

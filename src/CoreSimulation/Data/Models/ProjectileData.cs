@@ -45,6 +45,8 @@ public sealed class ProjectileDef
     public ushort TelegraphVfxId { get; init; }
     public ushort VfxId { get; init; }
     public ushort SfxId { get; init; }
+    /// <summary>Minimum damage ratio at the outer horizontal edge (1.0 = uniform, 0.4 = 100% center -> 40% edge).</summary>
+    public FixedInt EdgeDamageMinRatio { get; init; } = FixedInt.One;
 
     public ProjectileCombatStats GetStats(CombatMode mode) => mode == CombatMode.Pve ? Pve : Pvp;
 }

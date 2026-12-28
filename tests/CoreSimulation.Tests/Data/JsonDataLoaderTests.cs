@@ -45,11 +45,11 @@ public class JsonDataLoaderTests
         var spawnProj = Assert.Single(skill1.TimelineEvents, e => e.Type == TimelineEventType.SpawnProjectile);
         Assert.Equal(SpawnAnchor.Caster, spawnProj.SpawnAnchor);
 
-        // ult_cast uses FloorBelowCaster.
+        // ult_cast uses FloorBelowTarget.
         Assert.True(reg.TryGetId("ult_cast", out var ultId));
         Assert.True(moves.Value.TryGetMove(ultId, out var ult));
         Assert.All(ult!.TimelineEvents.Where(e => e.Type == TimelineEventType.SpawnProjectile),
-            e => Assert.Equal(SpawnAnchor.FloorBelowCaster, e.SpawnAnchor));
+            e => Assert.Equal(SpawnAnchor.FloorBelowTarget, e.SpawnAnchor));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public class JsonDataLoaderTests
         Assert.Equal(ProjectileBehavior.Linear, wave!.Behavior);
         Assert.True(wave.ParryReflects);
         Assert.Equal(ProjectileBehavior.StationaryAoe, pillar!.Behavior);
-        Assert.Equal(10, pillar.StartupFrames);
+        Assert.Equal(18, pillar.StartupFrames);
         Assert.Equal(30, pillar.LifetimeFrames);
         Assert.Equal(8, pillar.HitIntervalFrames);
 

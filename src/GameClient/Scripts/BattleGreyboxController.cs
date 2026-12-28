@@ -83,6 +83,8 @@ public partial class BattleGreyboxController : Node2D
 
         _assetsRoot = ResolveAssetsRoot();
         _audio.LoadSfxFromDirectory(Path.Combine(_assetsRoot, "Audio", "sfx"));
+        _fxManager.SetQuality(cfg.VfxHighQuality);
+        _fxManager.LoadVfxAssets(_assetsRoot);
         LoadInitialSimulation(cfg);
         if (_sim is not null)
         {
@@ -119,7 +121,7 @@ public partial class BattleGreyboxController : Node2D
         _pauseOverlay.ResumeRequested += ResumeFromPause;
         _pauseOverlay.RematchRequested += PerformRematch;
         _pauseOverlay.MainMenuRequested += () => ReturnToMenu(openModeSelect: false);
-        _pauseOverlay.VfxQualityChanged += h => _vfxQuality.SetQuality(h);
+        _pauseOverlay.VfxQualityChanged += h => { _vfxQuality.SetQuality(h); _fxManager.SetQuality(h); };
         _pauseOverlay.SafeAreaToggled += s => _safeArea.SetSimulate20x9(s);
         _safeArea.AddChild(_pauseOverlay);
 
@@ -165,6 +167,7 @@ public partial class BattleGreyboxController : Node2D
             case Key.F1: _debugRenderer.ToggleOverlay(); break;
             case Key.F3:
                 _vfxQuality.ToggleQuality();
+                _fxManager.SetQuality(_vfxQuality.IsHighQuality);
                 GameSessionConfig.GetOrCreateFallback().VfxHighQuality = _vfxQuality.IsHighQuality;
                 break;
             case Key.F4: CycleTestMode(); break;
@@ -238,6 +241,7 @@ public partial class BattleGreyboxController : Node2D
                 if (_sim.Match.BattleMode == BattleMode.Training)
                     _trainingOverlay.ConsumeEvents(in _sim.Events);
 
+                _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase);
                 _fxManager.ConsumeEvents(in _sim.Events, _registry, _p1Sprite, _p2Sprite, _camera);
                 _audio.ConsumeEvents(in _sim.Events, _registry);
                 _fxManager.TickAfterimages(in _sim.P1, in _sim.P2, _p1Sprite, _p2Sprite, _registry, _vfxQuality);
@@ -248,7 +252,13 @@ public partial class BattleGreyboxController : Node2D
         _cutscene.Tick(dt, _sim.SuperFreezeFrames, _camera);
         _p1Sprite.ApplySnapshot(in _sim.P1, _animManifest, dt, _sim.SuperFreezeFrames);
         _p2Sprite.ApplySnapshot(in _sim.P2, _animManifest, dt, _sim.SuperFreezeFrames);
-        _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt);
+        bool isSuperFreeze = _sim.SuperFreezeFrames > 0;
+        bool isHitstop = _sim.P1.HitstopFrames > 0 || _sim.P2.HitstopFrames > 0;
+        _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase);
+        _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt,
+            frozen: simFrozen || isSuperFreeze || isHitstop,
+            allowShatter: !simFrozen && _sim.Match.Phase == MatchPhase.Fighting);
+        _fxManager.TickEffects(dt, pausedOrSuperFreeze: simFrozen || isSuperFreeze, isHitstop: isHitstop);
 
         CoreSimulation.Math.FixedVec2? freezeFocus = null;
         if (_sim.SuperFreezeFrames > 0)
@@ -461,6 +471,7 @@ public partial class BattleGreyboxController : Node2D
 
         _stage.SetArena(arena.Value!);
         _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
+        _fxManager.LoadVfxAssets(_assetsRoot);
         string animErr = ReloadAnimationAssets(moves.Value!);
         SyncBossPalette();
         _lastReloadMsg = string.IsNullOrEmpty(animErr) ? $"Hot-Reload OK (tick {_sim.Tick})" : $"Data OK, Anim ERR: {animErr}";

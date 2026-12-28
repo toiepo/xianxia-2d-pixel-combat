@@ -229,9 +229,7 @@
         { "type": "velocity", "start_frame": 0, "end_frame": 32, "vx": 0.0, "vy": 0.0, "override_gravity": true },
         { "type": "super_freeze", "frame": 1, "duration_frames": 24, "cutscene_id": "ult_sword_rain_intro", "camera_zoom": 1.35 },
         { "type": "sfx", "frame": 2, "sfx_id": "ult_cast_voice" },
-        { "type": "spawn_projectile", "frame": 12, "projectile_id": "dark_pillar_01", "spawn_anchor": "floor_below_caster", "offset_x": 1.6, "offset_y": 0.0 },
-        { "type": "spawn_projectile", "frame": 18, "projectile_id": "dark_pillar_01", "spawn_anchor": "floor_below_caster", "offset_x": 3.4, "offset_y": 0.0 },
-        { "type": "spawn_projectile", "frame": 24, "projectile_id": "dark_pillar_01", "spawn_anchor": "floor_below_caster", "offset_x": 5.2, "offset_y": 0.0 }
+        { "type": "spawn_projectile", "frame": 12, "projectile_id": "dark_pillar_01", "spawn_anchor": "floor_below_target", "offset_x": 0.0, "offset_y": 0.0 }
       ]
     }
   ]

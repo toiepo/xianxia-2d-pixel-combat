@@ -21,7 +21,8 @@ public static class ProjectileSystem
         ushort projectileId,
         SpawnAnchor anchor,
         FixedInt offsetX,
-        FixedInt offsetY)
+        FixedInt offsetY,
+        FixedVec2 targetPosition = default)
     {
         if (!catalog.TryGet(projectileId, out var def) || def is null)
             return false;
@@ -30,8 +31,10 @@ public static class ProjectileSystem
         if (slot < 0)
             return false;
 
-        var worldX = caster.Position.X + offsetX * caster.Facing;
-        var worldY = anchor == SpawnAnchor.FloorBelowCaster
+        var worldX = anchor == SpawnAnchor.FloorBelowTarget
+            ? targetPosition.X + offsetX * caster.Facing
+            : caster.Position.X + offsetX * caster.Facing;
+        var worldY = anchor is SpawnAnchor.FloorBelowCaster or SpawnAnchor.FloorBelowTarget
             ? arena.Bounds.FloorY + offsetY
             : caster.Position.Y + offsetY;
 
@@ -148,13 +151,14 @@ public static class ProjectileSystem
                 {
                     var pStats = def.GetStats(mode);
                     var atkStats = proj.OwnerIndex == 1 ? p2AttackerStats : baseStats;
+                    int effectiveDamage = ComputeFalloffDamage(pStats.Damage, def, in proj, in target);
                     var outcome = DamageAndReactionHelper.ApplyHit(
                         ref owner,
                         ref target,
                         atkStats,
                         baseStats,
                         proj.Facing,
-                        pStats.Damage,
+                        effectiveDamage,
                         qiGain: 0,
                         pStats.HitstunFrames,
                         pStats.BlockstunFrames,
@@ -247,5 +251,22 @@ public static class ProjectileSystem
                 }
             }
         }
+    }
+
+    private static int ComputeFalloffDamage(int baseDamage, ProjectileDef def, in ProjectileState proj, in FighterState target)
+    {
+        if (baseDamage <= 0 || def.EdgeDamageMinRatio >= FixedInt.One || def.Hitbox.Width.Raw <= 0)
+            return baseDamage;
+
+        var centerX = proj.Position.X + def.Hitbox.OffsetX * proj.Facing;
+        var distX = FixedInt.Abs(target.Position.X - centerX);
+        var halfW = def.Hitbox.Width / 2;
+        if (halfW.Raw <= 0 || distX.Raw <= 0)
+            return baseDamage;
+
+        var t = FixedInt.Clamp(distX / halfW, FixedInt.Zero, FixedInt.One);
+        var ratio = FixedInt.One - (FixedInt.One - def.EdgeDamageMinRatio) * t;
+        long scaled = ((long)baseDamage * ratio.Raw) / FixedInt.Scale;
+        return System.Math.Max(1, (int)scaled);
     }
 }

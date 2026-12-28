@@ -242,10 +242,12 @@ public sealed class BattleSimulation
         FixedInt p2QiMult = isBossActive ? BossConfig!.QiGainMultiplier : FixedInt.One;
         FixedInt p2CdScale = isBossActive && Match.BossPhase >= 2 ? BossConfig!.Phase2CooldownScale : FixedInt.One;
 
+        var p1PrevPos = P1.Position;
+        var p2PrevPos = P2.Position;
         CombatHFSM.Step(ref P1, p1Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
-            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf1);
+            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf1, opponentPosition: p2PrevPos);
         CombatHFSM.Step(ref P2, p2Input, Arena, Stats, Moveset, ProjectileCatalog, ref Projectiles,
-            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf2, p2CdScale);
+            ref _nextProjectileInstanceId, Mode, ref _nextMoveInstanceId, ref Events, emitEvents, Tick, out int sf2, p2CdScale, opponentPosition: p1PrevPos);
 
         int maxSf = System.Math.Max(sf1, sf2);
         if (maxSf > 0)

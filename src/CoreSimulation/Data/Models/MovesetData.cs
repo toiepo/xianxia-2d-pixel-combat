@@ -25,7 +25,8 @@ public enum TimelineEventType : byte
 public enum SpawnAnchor : byte
 {
     Caster = 0,
-    FloorBelowCaster = 1
+    FloorBelowCaster = 1,
+    FloorBelowTarget = 2
 }
 
 public enum FighterFlagKind : byte

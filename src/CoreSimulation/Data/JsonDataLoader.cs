@@ -155,7 +155,10 @@ public static class JsonDataLoader
             Knockback = new FixedVec2(FixedInt.FromDecimal(d.Knockback.X), FixedInt.FromDecimal(d.Knockback.Y)),
             TelegraphVfxId = reg.Register(d.TelegraphVfxId),
             VfxId = reg.Register(d.VfxId),
-            SfxId = reg.Register(d.SfxId)
+            SfxId = reg.Register(d.SfxId),
+            EdgeDamageMinRatio = d.EdgeDamageMinRatio.HasValue
+                ? FixedInt.Clamp(FixedInt.FromDecimal(d.EdgeDamageMinRatio.Value), FixedInt.FromRaw(100), FixedInt.One)
+                : FixedInt.One
         };
     }
 
@@ -270,8 +273,12 @@ public static class JsonDataLoader
             "sfx" => TimelineEventType.Sfx,
             _ => throw new InvalidDataException($"Unknown timeline event type: {e.Type}")
         };
-        var anchor = string.Equals(e.SpawnAnchor, "floor_below_caster", StringComparison.OrdinalIgnoreCase)
-            ? SpawnAnchor.FloorBelowCaster : SpawnAnchor.Caster;
+        var anchor = e.SpawnAnchor?.ToLowerInvariant() switch
+        {
+            "floor_below_target" => SpawnAnchor.FloorBelowTarget,
+            "floor_below_caster" => SpawnAnchor.FloorBelowCaster,
+            _ => SpawnAnchor.Caster
+        };
         var assetName = e.ProjectileId ?? e.VfxId ?? e.SfxId ?? e.CutsceneId;
         return new TimelineEventData
         {

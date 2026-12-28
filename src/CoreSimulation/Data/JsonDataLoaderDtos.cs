@@ -223,4 +223,5 @@ internal sealed class ProjectileDto
     [JsonPropertyName("telegraph_vfx_id")] public string? TelegraphVfxId { get; set; }
     [JsonPropertyName("vfx_id")] public string? VfxId { get; set; }
     [JsonPropertyName("sfx_id")] public string? SfxId { get; set; }
+    [JsonPropertyName("edge_damage_min_ratio")] public decimal? EdgeDamageMinRatio { get; set; }
 }

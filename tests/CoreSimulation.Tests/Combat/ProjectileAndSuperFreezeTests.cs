@@ -109,6 +109,10 @@ public class ProjectileAndSuperFreezeTests
         int pillarInstanceId = -1;
         int pillarTotalActiveTicks = 0;
 
+        Assert.True(sim.Registry.TryGetId("sword_rain_pillar", out var pillarId));
+        Assert.True(sim.ProjectileCatalog.TryGet(pillarId, out var pillarDef));
+        int startupFrames = pillarDef!.StartupFrames;
+
         sim.Step(Press(1, InputButtons.Ultimate), Idle(1));
 
         for (int t = 2; t <= 120; t++)
@@ -150,12 +154,12 @@ public class ProjectileAndSuperFreezeTests
             else if (sim.Projectiles.Items[pillarSlot].InstanceId == pillarInstanceId)
             {
                 int age = sim.Projectiles.Items[pillarSlot].AgeFrames;
-                if (sim.Projectiles.Items[pillarSlot].Active && age < 10)
+                if (sim.Projectiles.Items[pillarSlot].Active && age < startupFrames)
                 {
                     sawTelegraphNoDamage = true;
                     Assert.Equal(p2StartHp, sim.P2.Hp);
                 }
-                else if (age >= 10)
+                else if (age >= startupFrames)
                 {
                     pillarTotalActiveTicks++;
                     if (sim.P2.Hp < p2StartHp)
@@ -211,5 +215,87 @@ public class ProjectileAndSuperFreezeTests
 
         Assert.True(pillarsSeen > 0);
         Assert.True(sim.P2.Hp < p2StartHp, "Corner pillars should hit defender standing flush against wall.");
+    }
+
+    [Fact]
+    public void UltCast_SpawnsAtOpponentPosition_AndOpponentCanDashOutToDodge()
+    {
+        var sim = CreateSim();
+        sim.P1.Position = new FixedVec2(FixedInt.FromInt(-10), FixedInt.Zero);
+        sim.P1.Facing = 1;
+        sim.P1.Qi = 100;
+        sim.P2.Position = new FixedVec2(FixedInt.FromInt(8), FixedInt.Zero);
+        sim.P2.Facing = -1;
+
+        Assert.True(sim.Registry.TryGetId("sword_rain_pillar", out var pillarId));
+        int p2StartHp = sim.P2.Hp;
+        bool sawPillarAtTarget = false;
+        bool p2Dodged = false;
+
+        sim.Step(Press(1, InputButtons.Ultimate), Idle(1));
+        for (int t = 2; t <= 120; t++)
+        {
+            InputFrame p2Input = Idle(t);
+            if (!p2Dodged)
+            {
+                for (int i = 0; i < ProjectilePool.Capacity; i++)
+                {
+                    ref readonly var p = ref sim.Projectiles.Items[i];
+                    if (p.Active && p.ProjectileId == pillarId)
+                    {
+                        Assert.Equal(FixedInt.FromInt(8), p.Position.X);
+                        Assert.Equal(FixedInt.Zero, p.Position.Y);
+                        sawPillarAtTarget = true;
+                        // Dash away cleanly during the 18-frame telegraph window.
+                        p2Input = new InputFrame(t, -1, 0, InputButtons.Dash, InputButtons.Dash, InputButtons.None);
+                        p2Dodged = true;
+                        break;
+                    }
+                }
+            }
+            sim.Step(Idle(t), p2Input);
+        }
+
+        Assert.True(sawPillarAtTarget);
+        Assert.Equal(p2StartHp, sim.P2.Hp);
+    }
+
+    [Fact]
+    public void SwordPillar_DamageDecaysFromCenterToEdge()
+    {
+        var simCenter = CreateSim();
+        var simEdge = CreateSim();
+        Assert.True(simCenter.Registry.TryGetId("sword_rain_pillar", out var pillarId));
+
+        int nextId = 1;
+        simCenter.P1.Position = new FixedVec2(FixedInt.FromInt(-10), FixedInt.Zero);
+        simCenter.P2.Position = new FixedVec2(FixedInt.Zero, FixedInt.Zero);
+        ProjectileSystem.Spawn(ref simCenter.Projectiles, ref nextId, in simCenter.P1, simCenter.Arena,
+            simCenter.ProjectileCatalog, pillarId, SpawnAnchor.FloorBelowTarget, FixedInt.Zero, FixedInt.Zero,
+            simCenter.P2.Position);
+
+        nextId = 1;
+        simEdge.P1.Position = new FixedVec2(FixedInt.FromInt(-10), FixedInt.Zero);
+        simEdge.P2.Position = new FixedVec2(FixedInt.FromDecimal(1.4m), FixedInt.Zero);
+        // Pillar spawns centered at X=0 while target stands near outer horizontal edge (distX = 1.4 <= halfW = 1.5).
+        ProjectileSystem.Spawn(ref simEdge.Projectiles, ref nextId, in simEdge.P1, simEdge.Arena,
+            simEdge.ProjectileCatalog, pillarId, SpawnAnchor.FloorBelowTarget, FixedInt.Zero, FixedInt.Zero,
+            new FixedVec2(FixedInt.Zero, FixedInt.Zero));
+
+        int startHp = simCenter.P2.Hp;
+        int centerDmg = 0;
+        int edgeDmg = 0;
+        for (int t = 1; t <= 40; t++)
+        {
+            simCenter.Step(Idle(t), Idle(t));
+            simEdge.Step(Idle(t), Idle(t));
+            if (centerDmg == 0 && simCenter.P2.Hp < startHp) centerDmg = startHp - simCenter.P2.Hp;
+            if (edgeDmg == 0 && simEdge.P2.Hp < startHp) edgeDmg = startHp - simEdge.P2.Hp;
+            if (centerDmg > 0 && edgeDmg > 0) break;
+        }
+
+        Assert.True(centerDmg > 0);
+        Assert.True(edgeDmg > 0);
+        Assert.True(centerDmg > edgeDmg, $"Expected center dmg ({centerDmg}) > edge dmg ({edgeDmg}).");
     }
 }
