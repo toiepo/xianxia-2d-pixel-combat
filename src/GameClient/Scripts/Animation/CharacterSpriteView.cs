@@ -42,6 +42,7 @@ public partial class CharacterSpriteView : Node2D
         _sprite.Offset = new Vector2(-manifest.Pivot.X, -manifest.Pivot.Y);
         _sprite.Scale = new Vector2(manifest.RenderScale, manifest.RenderScale);
 
+        _material.SetShaderParameter("swap_mode", 0);
         _material.SetShaderParameter("rim_strength", 0.50f);
         if (isP2)
             RestoreDefaultP2Palette();
@@ -51,6 +52,12 @@ public partial class CharacterSpriteView : Node2D
             _material.SetShaderParameter("rim_color", new Color(0.55f, 0.88f, 1.0f));
         }
     }
+
+    public void SetPaletteSwapMode(int mode)
+        => _material.SetShaderParameter("swap_mode", mode);
+
+    public void SetRimColor(Color color)
+        => _material.SetShaderParameter("rim_color", color);
 
     public void ApplyPaletteOverride(CoreSimulation.Data.Models.PaletteTintData palette)
     {
@@ -92,6 +99,10 @@ public partial class CharacterSpriteView : Node2D
 
         if (manifest is not null)
         {
+            // Mirror asymmetric pivot_x around cell center so feet stay locked to Pushbox/Hurtbox when FlipH toggles.
+            float offsetX = fighter.Facing < 0 ? -(manifest.FrameWidth - manifest.Pivot.X) : -manifest.Pivot.X;
+            _sprite.Offset = new Vector2(offsetX, -manifest.Pivot.Y);
+
             // During SuperFreeze, play ult_freeze_pose on the caster using remaining freeze counter.
             if (superFreezeFrames > 0 && fighter.SuperFreezeTriggered &&
                 fighter.State == FighterStateId.Move && manifest.UltFreezePoseClip is AnimClip freezeClip)

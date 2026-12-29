@@ -28,7 +28,7 @@ public partial class CharacterSelectPanel : PanelContainer
     private string _assetsRoot = "";
 
     private int _p1Idx;
-    private int _p2Idx;
+    private int _p2Idx; // -1 = Random CPU opponent (allowed in vs AI / Training)
     private bool _p1Locked;
     private bool _p2Locked;
 
@@ -149,7 +149,7 @@ public partial class CharacterSelectPanel : PanelContainer
         _aiDifficulty = aiDifficulty;
         var cfg = GameSessionConfig.GetOrCreateFallback();
         _p1Idx = FindIndex(cfg.P1CharacterId);
-        _p2Idx = FindIndex(cfg.P2CharacterId);
+        _p2Idx = IsTwoPlayerPick ? FindIndex(cfg.P2CharacterId) : -1;
         _p1Locked = false;
         _p2Locked = false;
 
@@ -161,8 +161,10 @@ public partial class CharacterSelectPanel : PanelContainer
             _ => "ĐỐI KHÁNG 2 NGƯỜI — CHỌN NHÂN VẬT"
         };
         _hintLabel.Text = IsTwoPlayerPick
-            ? "P1: A/D + J/Space | P2: ←/→ + KP1/Enter | Chuột: chọn lần lượt P1 → P2 | Esc: Lùi"
-            : "P1: A/D hoặc Chuột để chọn • J/Space/Enter xác nhận • Esc: Quay lại";
+            ? "P1: A/D + J/Space | P2: ←/→ + KP1/Enter | Chuột: P1 → P2 | Esc: Lùi"
+            : (mode == BattleMode.PvEBoss
+                ? "P1: A/D hoặc Chuột để chọn • J/Space/Enter xác nhận • Esc: Quay lại"
+                : "P1: A/D hoặc ←/→ / Chuột để chọn • Đối thủ Máy: Ngẫu nhiên • J/Space/Enter xác nhận");
 
         Visible = true;
         RefreshVisuals();
@@ -191,7 +193,7 @@ public partial class CharacterSelectPanel : PanelContainer
             return;
         }
 
-        // P2 navigation (Local PvP) or fallback arrow control for P1 in single-player modes
+        // P2 navigation (Local PvP only). In single-player modes (vs AI / Training / Boss), Left/Right also move P1.
         if (keycode is Key.Left or Key.Right)
         {
             int dir = keycode == Key.Left ? -1 : 1;
@@ -254,11 +256,20 @@ public partial class CharacterSelectPanel : PanelContainer
 
         if (!IsTwoPlayerPick)
         {
+            var cfg = GameSessionConfig.GetOrCreateFallback();
             string p1Id = CharacterRoster.Playable[_p1Idx].Id;
-            string p2Id = _mode == BattleMode.PvEBoss
-                ? "sword_cultivator_01"
-                : CharacterRoster.PickRandomId(_rng);
-            MatchConfirmed?.Invoke(p1Id, p2Id);
+            if (_mode == BattleMode.PvEBoss)
+            {
+                cfg.RandomizeP2 = false;
+                MatchConfirmed?.Invoke(p1Id, "sword_cultivator_01");
+            }
+            else
+            {
+                cfg.RandomizeP2 = true;
+                _rng.Randomize();
+                string p2Id = CharacterRoster.PickRandomId(_rng);
+                MatchConfirmed?.Invoke(p1Id, p2Id);
+            }
         }
     }
 
@@ -271,6 +282,7 @@ public partial class CharacterSelectPanel : PanelContainer
 
         if (_p1Locked)
         {
+            GameSessionConfig.GetOrCreateFallback().RandomizeP2 = false;
             MatchConfirmed?.Invoke(CharacterRoster.Playable[_p1Idx].Id, CharacterRoster.Playable[_p2Idx].Id);
         }
     }
@@ -295,7 +307,7 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Status.Text = "CỐ ĐỊNH";
             _p2Status.AddThemeColorOverride("font_color", boss.AccentColor);
         }
-        else if (!IsTwoPlayerPick)
+        else if (!IsTwoPlayerPick && _p2Idx < 0)
         {
             _p2Portrait.Texture = null;
             _p2Name.Text = "NGẪU NHIÊN";
@@ -303,6 +315,16 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Tag.Text = _mode == BattleMode.Training ? "Mộc nhân AI" : "Đối thủ Máy";
             _p2Status.Text = "Tự chọn khi vào trận";
             _p2Status.AddThemeColorOverride("font_color", new Color(0.75f, 0.80f, 0.86f));
+        }
+        else if (!IsTwoPlayerPick)
+        {
+            var p2 = CharacterRoster.Playable[_p2Idx];
+            _p2Portrait.Texture = _avatars.GetValueOrDefault(p2.Id);
+            _p2Name.Text = p2.DisplayName;
+            _p2Name.AddThemeColorOverride("font_color", p2.AccentColor);
+            _p2Tag.Text = _mode == BattleMode.Training ? "Mộc nhân chỉ định" : "Đối thủ chỉ định";
+            _p2Status.Text = "←/→ để đổi (hoặc Random)";
+            _p2Status.AddThemeColorOverride("font_color", new Color(0.75f, 0.85f, 0.90f));
         }
         else
         {
@@ -318,13 +340,13 @@ public partial class CharacterSelectPanel : PanelContainer
         for (int i = 0; i < _cardFrames.Count; i++)
         {
             bool isP1 = i == _p1Idx;
-            bool isP2 = IsTwoPlayerPick && i == _p2Idx;
+            bool isP2 = _mode != BattleMode.PvEBoss && i == _p2Idx;
             Color border = isP1 && isP2 ? new Color(0.92f, 0.78f, 0.34f)
                 : isP1 ? new Color(0.28f, 0.86f, 0.92f)
                 : isP2 ? new Color(0.90f, 0.38f, 0.38f)
                 : new Color(0.32f, 0.42f, 0.52f, 0.80f);
             _cardFrames[i].AddThemeStyleboxOverride("panel", MakeFrameBox(new Color(0.08f, 0.12f, 0.18f, 0.92f), border));
-            _cardBadges[i].Text = isP1 && isP2 ? "P1 / P2" : isP1 ? "P1" : isP2 ? "P2" : CharacterRoster.Playable[i].DisplayName.Split(' ')[0];
+            _cardBadges[i].Text = isP1 && isP2 ? "P1 / P2" : isP1 ? "P1" : isP2 ? (IsTwoPlayerPick ? "P2" : "CPU") : CharacterRoster.Playable[i].ShortTag.Split('•')[0].Trim();
             _cardBadges[i].AddThemeColorOverride("font_color", border);
         }
     }

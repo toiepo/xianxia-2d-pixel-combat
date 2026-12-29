@@ -1,0 +1,620 @@
+﻿{
+    "sprite_sheet":  "visual_pack/thunder_spear_01.png",
+    "cell_width":  160,
+    "cell_height":  128,
+    "pivot_x":  56,
+    "pivot_y":  128,
+    "frame_size":  {
+                       "w":  160,
+                       "h":  128
+                   },
+    "pivot":  {
+                  "x":  56,
+                  "y":  128
+              },
+    "render_scale":  1,
+    "animations":  {
+                       "idle":  {
+                                    "loop":  true,
+                                    "frames":  [
+                                                   {
+                                                       "index":  0,
+                                                       "ticks":  6
+                                                   },
+                                                   {
+                                                       "index":  1,
+                                                       "ticks":  6
+                                                   },
+                                                   {
+                                                       "index":  2,
+                                                       "ticks":  6
+                                                   },
+                                                   {
+                                                       "index":  3,
+                                                       "ticks":  6
+                                                   },
+                                                   {
+                                                       "index":  4,
+                                                       "ticks":  6
+                                                   },
+                                                   {
+                                                       "index":  5,
+                                                       "ticks":  6
+                                                   }
+                                               ]
+                                },
+                       "run":  {
+                                   "loop":  true,
+                                   "frames":  [
+                                                  {
+                                                      "index":  6,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  7,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  8,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  9,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  10,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  11,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  12,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  13,
+                                                      "ticks":  4
+                                                  }
+                                              ]
+                               },
+                       "jump_up":  {
+                                       "loop":  false,
+                                       "frames":  [
+                                                      {
+                                                          "index":  14,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  15,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  16,
+                                                          "ticks":  4
+                                                      }
+                                                  ]
+                                   },
+                       "fall":  {
+                                    "loop":  true,
+                                    "frames":  [
+                                                   {
+                                                       "index":  17,
+                                                       "ticks":  5
+                                                   },
+                                                   {
+                                                       "index":  18,
+                                                       "ticks":  5
+                                                   },
+                                                   {
+                                                       "index":  19,
+                                                       "ticks":  5
+                                                   }
+                                               ]
+                                },
+                       "dash":  {
+                                    "loop":  false,
+                                    "frames":  [
+                                                   {
+                                                       "index":  20,
+                                                       "ticks":  3
+                                                   },
+                                                   {
+                                                       "index":  21,
+                                                       "ticks":  3
+                                                   },
+                                                   {
+                                                       "index":  22,
+                                                       "ticks":  3
+                                                   },
+                                                   {
+                                                       "index":  23,
+                                                       "ticks":  3
+                                                   }
+                                               ]
+                                },
+                       "atk_1":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  24,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  25,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  26,
+                                                        "ticks":  1
+                                                    },
+                                                    {
+                                                        "index":  27,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  28,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  29,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  30,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  31,
+                                                        "ticks":  3
+                                                    }
+                                                ]
+                                 },
+                       "atk_2":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  32,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  33,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  34,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  35,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  36,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  37,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  38,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  39,
+                                                        "ticks":  4
+                                                    }
+                                                ]
+                                 },
+                       "atk_3":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  40,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  41,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  42,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  43,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  44,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  45,
+                                                        "ticks":  4
+                                                    },
+                                                    {
+                                                        "index":  46,
+                                                        "ticks":  5
+                                                    },
+                                                    {
+                                                        "index":  47,
+                                                        "ticks":  5
+                                                    }
+                                                ]
+                                 },
+                       "air_atk_1":  {
+                                         "loop":  false,
+                                         "frames":  [
+                                                        {
+                                                            "index":  48,
+                                                            "ticks":  2
+                                                        },
+                                                        {
+                                                            "index":  49,
+                                                            "ticks":  2
+                                                        },
+                                                        {
+                                                            "index":  50,
+                                                            "ticks":  2
+                                                        },
+                                                        {
+                                                            "index":  51,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  52,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  53,
+                                                            "ticks":  4
+                                                        }
+                                                    ]
+                                     },
+                       "skill_1":  {
+                                       "loop":  false,
+                                       "frames":  [
+                                                      {
+                                                          "index":  54,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  55,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  56,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  57,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  58,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  59,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  60,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  61,
+                                                          "ticks":  3
+                                                      }
+                                                  ]
+                                   },
+                       "skill_2":  {
+                                       "loop":  false,
+                                       "frames":  [
+                                                      {
+                                                          "index":  62,
+                                                          "ticks":  2
+                                                      },
+                                                      {
+                                                          "index":  63,
+                                                          "ticks":  2
+                                                      },
+                                                      {
+                                                          "index":  64,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  65,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  66,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  67,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  68,
+                                                          "ticks":  3
+                                                      },
+                                                      {
+                                                          "index":  69,
+                                                          "ticks":  4
+                                                      }
+                                                  ]
+                                   },
+                       "ult_freeze_pose":  {
+                                               "loop":  false,
+                                               "frames":  [
+                                                              {
+                                                                  "index":  70,
+                                                                  "ticks":  6
+                                                              },
+                                                              {
+                                                                  "index":  71,
+                                                                  "ticks":  8
+                                                              },
+                                                              {
+                                                                  "index":  72,
+                                                                  "ticks":  10
+                                                              }
+                                                          ]
+                                           },
+                       "ult_cast":  {
+                                        "loop":  false,
+                                        "frames":  [
+                                                       {
+                                                           "index":  73,
+                                                           "ticks":  4
+                                                       },
+                                                       {
+                                                           "index":  74,
+                                                           "ticks":  5
+                                                       },
+                                                       {
+                                                           "index":  75,
+                                                           "ticks":  5
+                                                       },
+                                                       {
+                                                           "index":  76,
+                                                           "ticks":  8
+                                                       },
+                                                       {
+                                                           "index":  77,
+                                                           "ticks":  8
+                                                       },
+                                                       {
+                                                           "index":  78,
+                                                           "ticks":  6
+                                                       },
+                                                       {
+                                                           "index":  79,
+                                                           "ticks":  6
+                                                       },
+                                                       {
+                                                           "index":  80,
+                                                           "ticks":  6
+                                                       }
+                                                   ]
+                                    },
+                       "guard":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  81,
+                                                        "ticks":  4
+                                                    },
+                                                    {
+                                                        "index":  82,
+                                                        "ticks":  5
+                                                    },
+                                                    {
+                                                        "index":  83,
+                                                        "ticks":  5
+                                                    }
+                                                ]
+                                 },
+                       "blockstun":  {
+                                         "loop":  false,
+                                         "frames":  [
+                                                        {
+                                                            "index":  84,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  85,
+                                                            "ticks":  4
+                                                        },
+                                                        {
+                                                            "index":  86,
+                                                            "ticks":  4
+                                                        }
+                                                    ]
+                                     },
+                       "parry":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  87,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  88,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  89,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  90,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  91,
+                                                        "ticks":  3
+                                                    },
+                                                    {
+                                                        "index":  92,
+                                                        "ticks":  3
+                                                    }
+                                                ]
+                                 },
+                       "hit":  {
+                                   "loop":  false,
+                                   "frames":  [
+                                                  {
+                                                      "index":  93,
+                                                      "ticks":  3
+                                                  },
+                                                  {
+                                                      "index":  94,
+                                                      "ticks":  4
+                                                  },
+                                                  {
+                                                      "index":  95,
+                                                      "ticks":  5
+                                                  }
+                                              ]
+                               },
+                       "air_hit":  {
+                                       "loop":  false,
+                                       "frames":  [
+                                                      {
+                                                          "index":  96,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  97,
+                                                          "ticks":  4
+                                                      },
+                                                      {
+                                                          "index":  98,
+                                                          "ticks":  4
+                                                      }
+                                                  ]
+                                   },
+                       "knockdown":  {
+                                         "loop":  false,
+                                         "frames":  [
+                                                        {
+                                                            "index":  99,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  100,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  101,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  102,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  103,
+                                                            "ticks":  3
+                                                        },
+                                                        {
+                                                            "index":  104,
+                                                            "ticks":  3
+                                                        }
+                                                    ]
+                                     },
+                       "getup":  {
+                                     "loop":  false,
+                                     "frames":  [
+                                                    {
+                                                        "index":  105,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  106,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  107,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  108,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  109,
+                                                        "ticks":  2
+                                                    },
+                                                    {
+                                                        "index":  110,
+                                                        "ticks":  2
+                                                    }
+                                                ]
+                                 },
+                       "victory":  {
+                                       "loop":  false,
+                                       "frames":  [
+                                                      {
+                                                          "index":  111,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  112,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  113,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  114,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  115,
+                                                          "ticks":  5
+                                                      },
+                                                      {
+                                                          "index":  116,
+                                                          "ticks":  5
+                                                      }
+                                                  ]
+                                   },
+                       "defeat":  {
+                                      "loop":  false,
+                                      "frames":  [
+                                                     {
+                                                         "index":  117,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  118,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  119,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  120,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  121,
+                                                         "ticks":  5
+                                                     },
+                                                     {
+                                                         "index":  122,
+                                                         "ticks":  5
+                                                     }
+                                                 ]
+                                  }
+                   }
+}

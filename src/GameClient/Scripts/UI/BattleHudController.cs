@@ -40,6 +40,8 @@ public partial class BattleHudController : Control
     private static readonly StyleBoxFlat FillP2HpBossP2 = new() { BgColor = new Color(0.88f, 0.18f, 0.40f) };
     private static readonly StyleBoxFlat FillQiNormal = new() { BgColor = new Color(0.22f, 0.62f, 0.86f) };
     private static readonly StyleBoxFlat FillQiFull = new() { BgColor = new Color(0.55f, 0.85f, 0.90f) };
+    private StyleBoxFlat _p1QiStyle = FillQiNormal;
+    private StyleBoxFlat _p2QiStyle = FillQiNormal;
 
     public override void _Ready()
     {
@@ -175,6 +177,25 @@ public partial class BattleHudController : Control
     {
         _p1SkillBar?.LoadIcons(assetsRoot, p1CharId);
         _p2SkillBar?.LoadIcons(assetsRoot, p2CharId);
+        ApplyCharacterColors(p1CharId, p2CharId);
+    }
+
+    private void ApplyCharacterColors(string p1CharId, string p2CharId)
+    {
+        var p1 = GameClient.Session.CharacterRoster.FindById(p1CharId);
+        _p1Name?.AddThemeColorOverride("font_color", p1.AccentColor);
+        _p1QiStyle = new StyleBoxFlat { BgColor = p1.QiBarColor };
+
+        if (string.Equals(p2CharId, "boss_sword_demon_01", StringComparison.OrdinalIgnoreCase))
+        {
+            _p2QiStyle = new StyleBoxFlat { BgColor = GameClient.Session.CharacterRoster.Boss.QiBarColor };
+        }
+        else
+        {
+            var p2 = GameClient.Session.CharacterRoster.FindById(p2CharId);
+            _p2Name?.AddThemeColorOverride("font_color", p2.AccentColor);
+            _p2QiStyle = new StyleBoxFlat { BgColor = p2.QiBarColor };
+        }
     }
 
     public void SyncImmediate(BattleSimulation sim)
@@ -293,7 +314,7 @@ public partial class BattleHudController : Control
         _p1Hp.MaxValue = sim.P1.MaxHp; _p1Hp.Value = sim.P1.Hp;
         _p1HpTrail.MaxValue = sim.P1.MaxHp; _p1HpTrail.Value = _p1TrailVal;
         _p1Qi.MaxValue = sim.P1.MaxQi; _p1Qi.Value = sim.P1.Qi;
-        _p1Qi.AddThemeStyleboxOverride("fill", sim.P1.Qi >= sim.P1.MaxQi ? FillQiFull : FillQiNormal);
+        _p1Qi.AddThemeStyleboxOverride("fill", sim.P1.Qi >= sim.P1.MaxQi ? FillQiFull : _p1QiStyle);
         _p1UltBadge.Visible = sim.P1.Qi >= sim.P1.MaxQi;
         _p1Guard.MaxValue = sim.P1.MaxGuard; _p1Guard.Value = sim.P1.GuardHp.ToFloat();
         _p1SkillBar.Sync(sim, 0);
@@ -301,7 +322,7 @@ public partial class BattleHudController : Control
         _p2Hp.MaxValue = sim.P2.MaxHp; _p2Hp.Value = sim.P2.Hp;
         _p2HpTrail.MaxValue = sim.P2.MaxHp; _p2HpTrail.Value = _p2TrailVal;
         _p2Qi.MaxValue = sim.P2.MaxQi; _p2Qi.Value = sim.P2.Qi;
-        _p2Qi.AddThemeStyleboxOverride("fill", sim.P2.Qi >= sim.P2.MaxQi ? FillQiFull : FillQiNormal);
+        _p2Qi.AddThemeStyleboxOverride("fill", sim.P2.Qi >= sim.P2.MaxQi ? FillQiFull : _p2QiStyle);
         _p2UltBadge.Visible = sim.P2.Qi >= sim.P2.MaxQi;
         _p2Guard.MaxValue = sim.P2.MaxGuard; _p2Guard.Value = sim.P2.GuardHp.ToFloat();
         _p2SkillBar.Sync(sim, 1);

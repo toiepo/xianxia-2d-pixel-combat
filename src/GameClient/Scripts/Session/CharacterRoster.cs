@@ -10,7 +10,10 @@ public sealed class CharacterEntry
     public required string ShortTag { get; init; }
     public required string AvatarRelPath { get; init; }
     public required Color AccentColor { get; init; }
+    public required Color QiBarColor { get; init; }
     public PaletteTintData? PaletteOverride { get; init; }
+    public PaletteTintData? FallbackAtlasTint { get; init; }
+    public PaletteTintData? MirrorP2Palette { get; init; }
 }
 
 /// <summary>
@@ -26,7 +29,8 @@ public static class CharacterRoster
             DisplayName = "Thanh Vân Kiếm Tu",
             ShortTag = "Cân bằng • Kiếm khí",
             AvatarRelPath = "Characters/sword_cultivator_01/avatar.png",
-            AccentColor = new Color(0.28f, 0.85f, 0.92f),
+            AccentColor = new Color(0.28f, 0.85f, 0.90f),
+            QiBarColor = new Color(0.22f, 0.62f, 0.86f),
             PaletteOverride = null
         },
         new()
@@ -35,8 +39,21 @@ public static class CharacterRoster
             DisplayName = "Hắc Kiếm Tu",
             ShortTag = "Tốc độ • 3-Hit Lướt",
             AvatarRelPath = "Characters/dark_sword_01/avatar.png",
-            AccentColor = new Color(0.68f, 0.44f, 0.92f),
+            AccentColor = new Color(0.68f, 0.44f, 0.88f),
+            QiBarColor = new Color(0.56f, 0.36f, 0.82f),
             PaletteOverride = new PaletteTintData(110, 62, 168, 720, 175, 130, 255)
+        },
+        new()
+        {
+            Id = "thunder_spear_01",
+            DisplayName = "Lôi Thương Tu",
+            ShortTag = "Tầm xa • Lôi Điện",
+            AvatarRelPath = "Characters/thunder_spear_01/avatar.png",
+            AccentColor = new Color(0.72f, 0.52f, 0.90f),
+            QiBarColor = new Color(0.54f, 0.38f, 0.84f),
+            PaletteOverride = null,
+            FallbackAtlasTint = new PaletteTintData(168, 152, 224, 620, 190, 145, 255),
+            MirrorP2Palette = new PaletteTintData(200, 58, 118, 860, 120, 210, 255)
         }
     };
 
@@ -47,6 +64,7 @@ public static class CharacterRoster
         ShortTag = "BOSS • 2 Giai Đoạn",
         AvatarRelPath = "Characters/boss_sword_demon_01/avatar.png",
         AccentColor = new Color(0.88f, 0.28f, 0.30f),
+        QiBarColor = new Color(0.82f, 0.24f, 0.28f),
         PaletteOverride = null
     };
 

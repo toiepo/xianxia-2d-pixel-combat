@@ -7,6 +7,7 @@ uniform float flash_amount : hint_range(0.0, 1.0) = 0.0;
 uniform vec4 flash_color : source_color = vec4(1.0, 1.0, 1.0, 1.0);
 
 uniform bool enable_palette_swap = false;
+uniform int swap_mode = 0; // 0 = teal/cyan robes (sword_cultivator_01/dark_sword_01/Boss), 1 = white-silver robes + violet accents (thunder_spear_01)
 uniform float target_hue : hint_range(0.0, 1.0) = 0.98;
 uniform float target_sat_mult : hint_range(0.0, 2.0) = 1.08;
 uniform float target_val_mult : hint_range(0.0, 2.0) = 0.88;
@@ -37,19 +38,55 @@ void fragment() {
     if (tex.a > 0.05) {
         if (enable_palette_swap) {
             vec3 hsv = rgb2hsv(col);
-            // Smoothly mask teal/cyan robes (H ~0.40..0.65), excluding skin, gold trim, black hair & dark outlines.
-            float h_mask = smoothstep(0.38, 0.43, hsv.x) * (1.0 - smoothstep(0.62, 0.68, hsv.x));
-            float s_mask = smoothstep(0.14, 0.24, hsv.y);
-            float v_mask = smoothstep(0.12, 0.20, hsv.z);
-            float mask = h_mask * s_mask * v_mask;
+            if (swap_mode == 1) {
+                // Mode 1: thunder_spear_01 mirror swap — recolor white/silver robes & violet accents
+                // while strictly excluding warm skin tones and dark hair/outlines.
+                float skin_hue = (1.0 - smoothstep(0.11, 0.16, hsv.x)) + smoothstep(0.92, 0.97, hsv.x);
+                float skin_mask = clamp(skin_hue, 0.0, 1.0) * smoothstep(0.13, 0.22, hsv.y) * smoothstep(0.28, 0.40, hsv.z);
+                float not_skin = 1.0 - skin_mask;
+                float dark_guard = smoothstep(0.22, 0.30, hsv.z);
 
-            if (mask > 0.001) {
-                vec3 swapped = hsv2rgb(vec3(
-                    target_hue,
-                    clamp(hsv.y * target_sat_mult, 0.0, 1.0),
-                    clamp(hsv.z * target_val_mult, 0.0, 1.0)
-                ));
-                col = mix(col, swapped, mask * robe_swap_strength);
+                // Target 1: White/silver robes & armor plates (low saturation, mid-high brightness).
+                float robe_s = 1.0 - smoothstep(0.11, 0.18, hsv.y);
+                float robe_v = smoothstep(0.32, 0.44, hsv.z);
+                float robe_mask = robe_s * robe_v * not_skin * dark_guard;
+
+                // Target 2: Violet/lavender ribbons, tassel & belt (H ~0.68..0.88, S >= 0.14).
+                float violet_h = smoothstep(0.65, 0.70, hsv.x) * (1.0 - smoothstep(0.86, 0.91, hsv.x));
+                float violet_s = smoothstep(0.12, 0.20, hsv.y);
+                float violet_mask = violet_h * violet_s * not_skin * dark_guard;
+
+                if (robe_mask > 0.001) {
+                    vec3 recolored_robe = hsv2rgb(vec3(
+                        target_hue,
+                        clamp(0.28 * target_sat_mult, 0.18, 0.55),
+                        clamp(hsv.z * target_val_mult * 0.62, 0.15, 0.68)
+                    ));
+                    col = mix(col, recolored_robe, robe_mask * robe_swap_strength);
+                }
+                if (violet_mask > 0.001) {
+                    vec3 recolored_accent = hsv2rgb(vec3(
+                        target_hue,
+                        clamp(hsv.y * target_sat_mult * 1.15, 0.0, 1.0),
+                        clamp(hsv.z * target_val_mult, 0.18, 1.0)
+                    ));
+                    col = mix(col, recolored_accent, violet_mask * robe_swap_strength);
+                }
+            } else {
+                // Smoothly mask teal/cyan robes (H ~0.40..0.65), excluding skin, gold trim, black hair & dark outlines.
+                float h_mask = smoothstep(0.38, 0.43, hsv.x) * (1.0 - smoothstep(0.62, 0.68, hsv.x));
+                float s_mask = smoothstep(0.14, 0.24, hsv.y);
+                float v_mask = smoothstep(0.12, 0.20, hsv.z);
+                float mask = h_mask * s_mask * v_mask;
+
+                if (mask > 0.001) {
+                    vec3 swapped = hsv2rgb(vec3(
+                        target_hue,
+                        clamp(hsv.y * target_sat_mult, 0.0, 1.0),
+                        clamp(hsv.z * target_val_mult, 0.0, 1.0)
+                    ));
+                    col = mix(col, swapped, mask * robe_swap_strength);
+                }
             }
         }
 

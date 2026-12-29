@@ -31,8 +31,12 @@ public partial class BattleGreyboxController : Node2D
     private GameStateSnapshot _savedSnapshot;
     private bool _hasSavedSnapshot;
     private readonly StringIdRegistry _registry = new();
-    private AnimManifest? _animManifest;
-    private Texture2D? _charSheet;
+    private AnimManifest? _p1Manifest;
+    private AnimManifest? _p2Manifest;
+    private Texture2D? _p1Sheet;
+    private Texture2D? _p2Sheet;
+    private bool _p1UsesFallbackAtlas;
+    private bool _p2UsesFallbackAtlas;
     private AiProfileCatalogData _aiProfiles = AiProfileCatalogData.Empty;
     private BossConfigData? _bossConfig;
     private QuickTestMode _testMode = QuickTestMode.PvPLocal;
@@ -245,7 +249,7 @@ public partial class BattleGreyboxController : Node2D
                 if (_sim.Match.BattleMode == BattleMode.Training)
                     _trainingOverlay.ConsumeEvents(in _sim.Events);
 
-                _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase);
+                _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase, GetP1CharId(), GetP2CharId());
                 _fxManager.ConsumeEvents(in _sim.Events, _registry, _p1Sprite, _p2Sprite, _camera);
                 _audio.ConsumeEvents(in _sim.Events, _registry);
                 _fxManager.TickAfterimages(in _sim.P1, in _sim.P2, _p1Sprite, _p2Sprite, _registry, _vfxQuality);
@@ -254,14 +258,14 @@ public partial class BattleGreyboxController : Node2D
         }
 
         _cutscene.Tick(dt, _sim.SuperFreezeFrames, _camera);
-        _p1Sprite.ApplySnapshot(in _sim.P1, _animManifest, dt, _sim.SuperFreezeFrames);
-        _p2Sprite.ApplySnapshot(in _sim.P2, _animManifest, dt, _sim.SuperFreezeFrames);
+        _p1Sprite.ApplySnapshot(in _sim.P1, _p1Manifest, dt, _sim.SuperFreezeFrames);
+        _p2Sprite.ApplySnapshot(in _sim.P2, _p2Manifest, dt, _sim.SuperFreezeFrames);
         bool isSuperFreeze = _sim.SuperFreezeFrames > 0;
         bool isHitstop = _sim.P1.HitstopFrames > 0 || _sim.P2.HitstopFrames > 0;
         _audio.SetSuperFreezeDuck(isSuperFreeze);
         _audio.SetKoSlowMoDuck(_sim.Match.Phase == MatchPhase.KoSlowMo);
         _audio.SetPauseDuck(_pauseOverlay.Visible);
-        _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase);
+        _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase, GetP1CharId(), GetP2CharId());
         _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt,
             frozen: simFrozen || isSuperFreeze || isHitstop,
             allowShatter: !simFrozen && _sim.Match.Phase == MatchPhase.Fighting);
@@ -336,7 +340,23 @@ public partial class BattleGreyboxController : Node2D
         _pauseOverlay.ClosePause();
         _matchEndOverlay.HideResult();
         _trainingOverlay.ResetStats();
-        _sim.Reset();
+
+        var cfg = GameSessionConfig.GetOrCreateFallback();
+        if (cfg.RandomizeP2 && cfg.SelectedBattleMode != BattleMode.PvEBoss && (cfg.VsAiEnabled || cfg.SelectedBattleMode == BattleMode.Training))
+        {
+            string prevP2 = cfg.P2CharacterId;
+            string nextP2 = CharacterRoster.Playable[System.Random.Shared.Next(CharacterRoster.Playable.Length)].Id;
+            cfg.P2CharacterId = nextP2;
+            if (!string.Equals(prevP2, nextP2, StringComparison.OrdinalIgnoreCase))
+                LoadInitialSimulation(cfg);
+            else
+                _sim.Reset();
+        }
+        else
+        {
+            _sim.Reset();
+        }
+
         ResetPresentationState();
         SyncBossPalette();
         _hud.SyncImmediate(_sim);
@@ -441,7 +461,7 @@ public partial class BattleGreyboxController : Node2D
         _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _debugRenderer.SetSimulation(_sim);
         _hud.LoadSkillIcons(_assetsRoot, p1Id, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : p2Id);
-        ReloadAnimationAssets(moves1.Value!);
+        ReloadAnimationAssets(moves1.Value!, p2MovesVal!);
     }
 
     private void ApplySessionMode(GameSessionConfig cfg)
@@ -521,7 +541,7 @@ public partial class BattleGreyboxController : Node2D
         _fxManager.LoadVfxAssets(_assetsRoot);
         _audio.ReloadAssets(_assetsRoot);
         _hud.LoadSkillIcons(_assetsRoot, p1Id, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : p2Id);
-        string animErr = ReloadAnimationAssets(moves.Value!);
+        string animErr = ReloadAnimationAssets(moves.Value!, p2MovesVal!);
         SyncBossPalette();
         _lastReloadMsg = string.IsNullOrEmpty(animErr) ? $"Hot-Reload OK (tick {_sim.Tick})" : $"Data OK, Anim ERR: {animErr}";
     }
@@ -529,54 +549,105 @@ public partial class BattleGreyboxController : Node2D
     private void SyncBossPalette()
     {
         if (_sim is null) return;
-        var cfg = GameSessionConfig.GetOrCreateFallback();
-        var p1Entry = CharacterRoster.FindById(cfg.P1CharacterId);
+        string p1Id = GetP1CharId();
+        string p2Id = GetP2CharId();
+        bool isMirror = string.Equals(p1Id, p2Id, StringComparison.OrdinalIgnoreCase);
+
+        var p1Entry = CharacterRoster.FindById(p1Id);
+        bool p1RealThunder = string.Equals(p1Id, "thunder_spear_01", StringComparison.OrdinalIgnoreCase) && !_p1UsesFallbackAtlas;
+        if (_p1Sheet is not null && _p1Manifest is not null)
+            _p1Sprite.ConfigureVisuals(_p1Sheet, _p1Manifest, isP2: false);
+        _p1Sprite.SetPaletteSwapMode(p1RealThunder ? 1 : 0);
+        if (p1RealThunder)
+            _p1Sprite.SetRimColor(new Color(0.76f, 0.66f, 1.0f));
         if (p1Entry.PaletteOverride.HasValue)
             _p1Sprite.ApplyPaletteOverride(p1Entry.PaletteOverride.Value);
-        else if (_charSheet is not null && _animManifest is not null)
-            _p1Sprite.ConfigureVisuals(_charSheet, _animManifest, isP2: false);
+        else if (_p1UsesFallbackAtlas && p1Entry.FallbackAtlasTint.HasValue)
+            _p1Sprite.ApplyPaletteOverride(p1Entry.FallbackAtlasTint.Value);
 
         if (_sim.Match.BattleMode == BattleMode.PvEBoss && _bossConfig is not null)
         {
             bool isP2 = _sim.Match.BossPhase >= 2;
+            _p2Sprite.SetPaletteSwapMode(0);
             _p2Sprite.ApplyPaletteOverride(isP2 ? _bossConfig.Phase2Palette : _bossConfig.Phase1Palette);
             _stage.SetBloodMoon(isP2, immediate: _sim.Tick <= 1);
+            return;
         }
-        else
-        {
-            var p2Entry = CharacterRoster.FindById(cfg.P2CharacterId);
-            if (!string.Equals(cfg.P2CharacterId, cfg.P1CharacterId, StringComparison.OrdinalIgnoreCase) && p2Entry.PaletteOverride.HasValue)
-                _p2Sprite.ApplyPaletteOverride(p2Entry.PaletteOverride.Value);
-            else
-                _p2Sprite.RestoreDefaultP2Palette();
-            _stage.SetBloodMoon(false, immediate: true);
-        }
+
+        _stage.SetBloodMoon(false, immediate: true);
+        var p2Entry = CharacterRoster.FindById(p2Id);
+        bool p2RealThunder = string.Equals(p2Id, "thunder_spear_01", StringComparison.OrdinalIgnoreCase) && !_p2UsesFallbackAtlas;
+        if (_p2Sheet is not null && _p2Manifest is not null)
+            _p2Sprite.ConfigureVisuals(_p2Sheet, _p2Manifest, isP2: isMirror);
+        _p2Sprite.SetPaletteSwapMode(p2RealThunder ? 1 : 0);
+
+        if (isMirror && p2Entry.MirrorP2Palette.HasValue)
+            _p2Sprite.ApplyPaletteOverride(p2Entry.MirrorP2Palette.Value);
+        else if (isMirror)
+            _p2Sprite.RestoreDefaultP2Palette();
+        else if (p2Entry.PaletteOverride.HasValue)
+            _p2Sprite.ApplyPaletteOverride(p2Entry.PaletteOverride.Value);
+        else if (_p2UsesFallbackAtlas && p2Entry.FallbackAtlasTint.HasValue)
+            _p2Sprite.ApplyPaletteOverride(p2Entry.FallbackAtlasTint.Value);
+        else if (p2RealThunder)
+            _p2Sprite.SetRimColor(new Color(0.76f, 0.66f, 1.0f));
     }
 
-    private string ReloadAnimationAssets(MovesetData moveset)
+    private string ReloadAnimationAssets(MovesetData p1Moveset, MovesetData p2Moveset)
     {
-        string charId = GameSessionConfig.GetOrCreateFallback().SelectedCharacterId;
+        string p1Err = LoadFighterAtlas(GetP1CharId(), p1Moveset, out _p1Sheet, out _p1Manifest, out _p1UsesFallbackAtlas);
+        string p2Err = LoadFighterAtlas(GetP2CharId(), p2Moveset, out _p2Sheet, out _p2Manifest, out _p2UsesFallbackAtlas);
+        if (_p1Sheet is not null && _p1Manifest is not null)
+            _p1Sprite.ConfigureVisuals(_p1Sheet, _p1Manifest, isP2: false);
+        if (_p2Sheet is not null && _p2Manifest is not null)
+            _p2Sprite.ConfigureVisuals(_p2Sheet, _p2Manifest, isP2: true);
+        SyncBossPalette();
+        return !string.IsNullOrEmpty(p1Err) ? p1Err : p2Err;
+    }
+
+    private string LoadFighterAtlas(string charId, MovesetData moveset, out Texture2D? tex, out AnimManifest? manifest, out bool usedFallback)
+    {
+        tex = null;
+        manifest = null;
+        usedFallback = false;
+
         string charDir = Path.Combine(_assetsRoot, "Characters", charId);
-        string sheetPath = Path.Combine(charDir, "visual_pack", $"{charId}.png");
-        if (!File.Exists(sheetPath))
+        string sheetPath = FindAtlasSheet(charDir, charId);
+        string manifestPath = Path.Combine(charDir, "anim_manifest.json");
+
+        if (string.IsNullOrEmpty(sheetPath) || !File.Exists(manifestPath))
         {
+            usedFallback = true;
             charDir = Path.Combine(_assetsRoot, "Characters", "sword_cultivator_01");
-            sheetPath = Path.Combine(charDir, "visual_pack", "sword_cultivator_01.png");
+            sheetPath = FindAtlasSheet(charDir, "sword_cultivator_01");
+            manifestPath = Path.Combine(charDir, "anim_manifest.json");
         }
-        if (!File.Exists(sheetPath)) return "sprite sheet missing";
+        if (string.IsNullOrEmpty(sheetPath)) return $"sprite sheet missing ({charId})";
 
         var img = new Image();
-        if (img.Load(sheetPath) != Error.Ok) return "failed to load PNG";
-        var tex = ImageTexture.CreateFromImage(img);
-        var (ok, manifest, err) = AnimManifestLoader.LoadFromFile(Path.Combine(charDir, "anim_manifest.json"), img.GetWidth(), moveset, _registry);
-        if (!ok || manifest is null) return err ?? "manifest error";
+        if (img.Load(sheetPath) != Error.Ok) return $"failed to load PNG ({charId})";
+        var loadedTex = ImageTexture.CreateFromImage(img);
+        var (ok, loadedManifest, err) = AnimManifestLoader.LoadFromFile(manifestPath, img.GetWidth(), moveset, _registry);
+        if (!ok || loadedManifest is null) return err ?? $"manifest error ({charId})";
 
-        _charSheet = tex;
-        _animManifest = manifest;
-        _p1Sprite.ConfigureVisuals(_charSheet, _animManifest, isP2: false);
-        _p2Sprite.ConfigureVisuals(_charSheet, _animManifest, isP2: true);
-        SyncBossPalette();
+        tex = loadedTex;
+        manifest = loadedManifest;
         return "";
+    }
+
+    private static string FindAtlasSheet(string charDir, string charId)
+    {
+        string p1 = Path.Combine(charDir, "visual_pack", $"{charId}.png");
+        if (File.Exists(p1)) return p1;
+        string p2 = Path.Combine(charDir, $"{charId}.png");
+        return File.Exists(p2) ? p2 : "";
+    }
+
+    private string GetP1CharId() => GameSessionConfig.GetOrCreateFallback().P1CharacterId;
+    private string GetP2CharId()
+    {
+        var cfg = GameSessionConfig.GetOrCreateFallback();
+        return cfg.SelectedBattleMode == BattleMode.PvEBoss ? "sword_cultivator_01" : cfg.P2CharacterId;
     }
 
     private string ResolveAssetsRoot() => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));

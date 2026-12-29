@@ -9,7 +9,13 @@ public enum VfxSheetId : byte
     UltSeal = 2,
     HitSpark = 3,
     GuardSpark = 4,
-    ParryFlash = 5
+    ParryFlash = 5,
+    ThunderLance = 6,
+    ThunderSeal = 7,
+    ThunderPillar = 8,
+    ThunderThrust = 9,
+    ThunderDash = 10,
+    ThunderSpark = 11
 }
 
 public sealed class VfxSheetSpec
@@ -31,9 +37,9 @@ public sealed class VfxSheetSpec
 }
 
 /// <summary>
-/// Loads, crops, and downsamples the 6 additive-black Combat VFX sheets from Assets/VFX/combat/
+/// Loads, crops, and downsamples Combat VFX sheets (default combat/ + per-character thunder_spear_01/)
 /// before creating ImageTextures so TextureFilter=Nearest stays crisp without shimmering.
-/// Also centralizes canonical faction/state VFX color palettes.
+/// Automatically falls back to combat/ sheets if any character-specific sheet is missing.
 /// </summary>
 public sealed class VfxSpriteLibrary
 {
@@ -44,98 +50,96 @@ public sealed class VfxSpriteLibrary
     public static readonly Color BossPhase1Tint = new("#FF3B4E");
     public static readonly Color BossPhase2Tint = new("#FF1E38");
     public static readonly Color BossPhase2Core = new("#FFCC66");
+    public static readonly Color ThunderVioletTint = new("#A86BFF");
+    public static readonly Color ThunderCore = new("#F4ECFF");
+    public static readonly Color ThunderMirrorP2Tint = new("#FF4F9A");
     public static readonly Color ParryClashTint = new("#FFD85C");
     public static readonly Color GuardBreakTint = new("#FF6B2B");
     public static readonly Color WhiteCore = new(1f, 1f, 1f);
 
     public Shader? AdditiveShader { get; private set; }
-    private readonly VfxSheetSpec?[] _sheets = new VfxSheetSpec?[6];
+    private readonly VfxSheetSpec?[] _sheets = new VfxSheetSpec?[12];
 
     public VfxSheetSpec? GetSheet(VfxSheetId id) => _sheets[(int)id];
 
-    public void LoadFromDirectory(string combatVfxDir)
+    public void LoadFromAssetsRoot(string assetsRoot)
     {
-        if (AdditiveShader is null)
-        {
-            AdditiveShader = ResourceLoader.Load<Shader>(ShaderPath);
-            if (AdditiveShader is null)
-            {
-                string absShaderPath = ProjectSettings.GlobalizePath(ShaderPath);
-                if (File.Exists(absShaderPath))
-                    AdditiveShader = new Shader { Code = File.ReadAllText(absShaderPath) };
-            }
-        }
+        EnsureShaderLoaded();
 
-        // 1. vfx_qi_burst.png (2x3, 6f): F1-F4 loop, F5-F6 shatter
+        string combatDir = Path.Combine(assetsRoot, "VFX", "combat");
         _sheets[(int)VfxSheetId.QiBurst] = LoadSheet(
-            Path.Combine(combatVfxDir, "vfx_qi_burst.png"),
-            cols: 3, rows: 2, totalFrames: 6,
-            cropTopFrac: 0f, cropBottomFrac: 1f,
-            targetW: 384, targetH: 216,
-            displaySize: new Vector2(64f, 54f));
-
-        // 2. vfx_sword_pillar.png (1x6, 6f): vertical column aligned to ground impact baseline
+            Path.Combine(combatDir, "vfx_qi_burst.png"), 3, 2, 6, 0f, 1f, 384, 216, new Vector2(64f, 54f));
         _sheets[(int)VfxSheetId.SwordPillar] = LoadSheet(
-            Path.Combine(combatVfxDir, "vfx_sword_pillar.png"),
-            cols: 6, rows: 1, totalFrames: 6,
-            cropTopFrac: 0.16f, cropBottomFrac: 0.86f,
-            targetW: 576, targetH: 256,
-            displaySize: new Vector2(96f, 256f));
-
-        // 3. vfx_ult_seal.png (1x4, 4f): flat perspective floor seal
+            Path.Combine(combatDir, "vfx_sword_pillar.png"), 6, 1, 6, 0.16f, 0.86f, 576, 256, new Vector2(96f, 256f));
         _sheets[(int)VfxSheetId.UltSeal] = LoadSheet(
-            Path.Combine(combatVfxDir, "vfx_ult_seal.png"),
-            cols: 4, rows: 1, totalFrames: 4,
-            cropTopFrac: 0.30f, cropBottomFrac: 0.70f,
-            targetW: 512, targetH: 128,
-            displaySize: new Vector2(96f, 48f));
-
-        // 4-6. 1x5 high-res 2688x1512 sheets: crop vertical band 20%..78% (removes bottom-right faint star in cell 5)
-        //      and downsample cleanly to 128x128 per cell before applying Nearest filtering.
+            Path.Combine(combatDir, "vfx_ult_seal.png"), 4, 1, 4, 0.30f, 0.70f, 512, 128, new Vector2(96f, 48f));
         _sheets[(int)VfxSheetId.HitSpark] = LoadSheet(
-            Path.Combine(combatVfxDir, "vfx_hit_spark.png"),
-            cols: 5, rows: 1, totalFrames: 5,
-            cropTopFrac: 0.20f, cropBottomFrac: 0.78f,
-            targetW: 640, targetH: 128,
-            displaySize: new Vector2(64f, 64f));
-
+            Path.Combine(combatDir, "vfx_hit_spark.png"), 5, 1, 5, 0.20f, 0.78f, 640, 128, new Vector2(64f, 64f));
         _sheets[(int)VfxSheetId.GuardSpark] = LoadSheet(
-            Path.Combine(combatVfxDir, "vfx_guard_spark.png"),
-            cols: 5, rows: 1, totalFrames: 5,
-            cropTopFrac: 0.20f, cropBottomFrac: 0.78f,
-            targetW: 640, targetH: 128,
-            displaySize: new Vector2(64f, 64f));
-
+            Path.Combine(combatDir, "vfx_guard_spark.png"), 5, 1, 5, 0.20f, 0.78f, 640, 128, new Vector2(64f, 64f));
         _sheets[(int)VfxSheetId.ParryFlash] = LoadSheet(
-            Path.Combine(combatVfxDir, "vfx_parry_flash.png"),
-            cols: 5, rows: 1, totalFrames: 5,
-            cropTopFrac: 0.20f, cropBottomFrac: 0.78f,
-            targetW: 640, targetH: 128,
-            displaySize: new Vector2(96f, 96f));
+            Path.Combine(combatDir, "vfx_parry_flash.png"), 5, 1, 5, 0.20f, 0.78f, 640, 128, new Vector2(96f, 96f));
+
+        // Character #2: thunder_spear_01 (falls back to combat/ sheets when missing on disk)
+        string thunderDir = Path.Combine(assetsRoot, "VFX", "thunder_spear_01");
+        _sheets[(int)VfxSheetId.ThunderLance] = LoadSheet(
+            Path.Combine(thunderDir, "vfx_thunder_lance.png"), 3, 2, 6, 0f, 1f, 384, 216, new Vector2(64f, 48f))
+            ?? _sheets[(int)VfxSheetId.QiBurst];
+        _sheets[(int)VfxSheetId.ThunderSeal] = LoadSheet(
+            Path.Combine(thunderDir, "vfx_thunder_seal.png"), 4, 1, 4, 0.28f, 0.72f, 512, 128, new Vector2(96f, 48f))
+            ?? _sheets[(int)VfxSheetId.UltSeal];
+        _sheets[(int)VfxSheetId.ThunderPillar] = LoadSheet(
+            Path.Combine(thunderDir, "vfx_thunder_pillar.png"), 6, 1, 6, 0f, 1f, 672, 256, new Vector2(112f, 255f))
+            ?? _sheets[(int)VfxSheetId.SwordPillar];
+        _sheets[(int)VfxSheetId.ThunderThrust] = LoadSheet(
+            Path.Combine(thunderDir, "vfx_thunder_thrust.png"), 5, 1, 5, 0.28f, 0.72f, 640, 128, new Vector2(80f, 44f));
+        _sheets[(int)VfxSheetId.ThunderDash] = LoadSheet(
+            Path.Combine(thunderDir, "vfx_thunder_dash.png"), 4, 1, 4, 0.28f, 0.72f, 512, 128, new Vector2(84f, 42f));
+        _sheets[(int)VfxSheetId.ThunderSpark] = LoadSheet(
+            Path.Combine(thunderDir, "vfx_thunder_spark.png"), 5, 1, 5, 0.25f, 0.75f, 640, 128, new Vector2(64f, 64f))
+            ?? _sheets[(int)VfxSheetId.HitSpark];
     }
 
     public static void GetOwnerPalette(int ownerIndex, bool isBossMode, int bossPhase, out Color tint, out Color core)
+        => GetCharacterPalette("sword_cultivator_01", ownerIndex, isBossMode, bossPhase, isMirror: false, out tint, out core);
+
+    public static void GetCharacterPalette(
+        string charId,
+        int ownerIndex,
+        bool isBossMode,
+        int bossPhase,
+        bool isMirror,
+        out Color tint,
+        out Color core)
     {
-        if (ownerIndex == 0)
+        if (ownerIndex == 1 && isBossMode)
         {
-            tint = P1CyanTint;
-            core = WhiteCore;
+            tint = bossPhase >= 2 ? BossPhase2Tint : BossPhase1Tint;
+            core = bossPhase >= 2 ? BossPhase2Core : WhiteCore;
             return;
         }
-        if (isBossMode)
+
+        if (string.Equals(charId, "thunder_spear_01", StringComparison.OrdinalIgnoreCase))
         {
-            if (bossPhase >= 2)
-            {
-                tint = BossPhase2Tint;
-                core = BossPhase2Core;
-                return;
-            }
-            tint = BossPhase1Tint;
-            core = WhiteCore;
+            tint = (ownerIndex == 1 && isMirror) ? ThunderMirrorP2Tint : ThunderVioletTint;
+            core = ThunderCore;
             return;
         }
-        tint = P2CrimsonTint;
+
+        tint = ownerIndex == 0 ? P1CyanTint : P2CrimsonTint;
         core = WhiteCore;
+    }
+
+    private void EnsureShaderLoaded()
+    {
+        if (AdditiveShader is not null) return;
+        AdditiveShader = ResourceLoader.Load<Shader>(ShaderPath);
+        if (AdditiveShader is null)
+        {
+            string absShaderPath = ProjectSettings.GlobalizePath(ShaderPath);
+            if (File.Exists(absShaderPath))
+                AdditiveShader = new Shader { Code = File.ReadAllText(absShaderPath) };
+        }
     }
 
     private static VfxSheetSpec? LoadSheet(
@@ -166,10 +170,9 @@ public sealed class VfxSpriteLibrary
         if (processed.GetWidth() != targetW || processed.GetHeight() != targetH)
             processed.Resize(targetW, targetH, Image.Interpolation.Bilinear);
 
-        var tex = ImageTexture.CreateFromImage(processed);
         return new VfxSheetSpec
         {
-            Texture = tex,
+            Texture = ImageTexture.CreateFromImage(processed),
             Cols = cols,
             Rows = rows,
             TotalFrames = totalFrames,

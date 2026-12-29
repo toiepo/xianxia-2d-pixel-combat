@@ -94,7 +94,10 @@ public partial class VfxEffectNode : Node2D
         Color coreColor,
         float hdrBoost,
         float scaleMultiplier = 1f,
-        float rotationRad = 0f)
+        float rotationRad = 0f,
+        bool preserveSourceColor = false,
+        float blackCutoffLow = 0.08f,
+        float blackCutoffHigh = 0.25f)
     {
         if (_material is null)
         {
@@ -133,6 +136,9 @@ public partial class VfxEffectNode : Node2D
             _material.SetShaderParameter("core_color", coreColor);
             _material.SetShaderParameter("hdr_boost", hdrBoost);
             _material.SetShaderParameter("fade_alpha", 1f);
+            _material.SetShaderParameter("preserve_source_color", preserveSourceColor ? 1f : 0f);
+            _material.SetShaderParameter("black_cutoff_low", blackCutoffLow);
+            _material.SetShaderParameter("black_cutoff_high", blackCutoffHigh);
         }
 
         // Apply initial frame immediately (zero 1-frame lag).

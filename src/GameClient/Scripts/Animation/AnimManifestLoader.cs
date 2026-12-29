@@ -63,6 +63,10 @@ public static class AnimManifestLoader
     private sealed class ManifestDto
     {
         [JsonPropertyName("sprite_sheet")] public string SpriteSheet { get; set; } = "";
+        [JsonPropertyName("cell_width")] public int? CellWidth { get; set; }
+        [JsonPropertyName("cell_height")] public int? CellHeight { get; set; }
+        [JsonPropertyName("pivot_x")] public float? PivotX { get; set; }
+        [JsonPropertyName("pivot_y")] public float? PivotY { get; set; }
         [JsonPropertyName("frame_size")] public SizeDto FrameSize { get; set; } = new();
         [JsonPropertyName("pivot")] public PivotDto Pivot { get; set; } = new();
         [JsonPropertyName("render_scale")] public float RenderScale { get; set; } = 1.0f;
@@ -121,42 +125,48 @@ public static class AnimManifestLoader
             }
 
             var byState = new AnimClip?[32];
-            MapState(byState, FighterStateId.Idle, clips, "idle");
-            MapState(byState, FighterStateId.Run, clips, "run");
-            MapState(byState, FighterStateId.JumpUp, clips, "jump_up");
-            MapState(byState, FighterStateId.Fall, clips, "fall");
-            MapState(byState, FighterStateId.Dash, clips, "dash");
-            MapState(byState, FighterStateId.Guard, clips, "guard");
-            MapState(byState, FighterStateId.Blockstun, clips, "blockstun");
-            MapState(byState, FighterStateId.ParryWindow, clips, "parry");
-            MapState(byState, FighterStateId.ParryWhiff, clips, "guard");
-            MapState(byState, FighterStateId.ParrySuccess, clips, "parry");
-            MapState(byState, FighterStateId.GuardBreak, clips, "hit");
-            MapState(byState, FighterStateId.Clash, clips, "parry");
-            MapState(byState, FighterStateId.Hitstun, clips, "hit");
-            MapState(byState, FighterStateId.AirHitstun, clips, "air_hit");
-            MapState(byState, FighterStateId.Knockdown, clips, "knockdown");
-            MapState(byState, FighterStateId.Getup, clips, "getup");
-            MapState(byState, FighterStateId.Victory, clips, "victory");
-            MapState(byState, FighterStateId.Defeat, clips, "defeat");
+            MapStateWithFallback(byState, FighterStateId.Idle, clips, "idle");
+            MapStateWithFallback(byState, FighterStateId.Run, clips, "run", "idle");
+            MapStateWithFallback(byState, FighterStateId.JumpUp, clips, "jump_up", "idle");
+            MapStateWithFallback(byState, FighterStateId.Fall, clips, "fall", "jump_up", "idle");
+            MapStateWithFallback(byState, FighterStateId.Dash, clips, "dash", "run", "idle");
+            MapStateWithFallback(byState, FighterStateId.Guard, clips, "guard", "idle");
+            MapStateWithFallback(byState, FighterStateId.Blockstun, clips, "blockstun", "guard", "idle");
+            MapStateWithFallback(byState, FighterStateId.ParryWindow, clips, "parry", "guard", "idle");
+            MapStateWithFallback(byState, FighterStateId.ParryWhiff, clips, "guard", "idle");
+            MapStateWithFallback(byState, FighterStateId.ParrySuccess, clips, "parry", "guard", "idle");
+            MapStateWithFallback(byState, FighterStateId.GuardBreak, clips, "hit", "idle");
+            MapStateWithFallback(byState, FighterStateId.Clash, clips, "parry", "atk_1", "idle");
+            MapStateWithFallback(byState, FighterStateId.Hitstun, clips, "hit", "idle");
+            MapStateWithFallback(byState, FighterStateId.AirHitstun, clips, "air_hit", "fall", "jump_up", "idle");
+            MapStateWithFallback(byState, FighterStateId.Knockdown, clips, "knockdown", "hit", "idle");
+            MapStateWithFallback(byState, FighterStateId.Getup, clips, "getup", "idle");
+            MapStateWithFallback(byState, FighterStateId.Victory, clips, "victory", "idle");
+            MapStateWithFallback(byState, FighterStateId.Defeat, clips, "defeat", "idle");
 
             var byMove = new Dictionary<ushort, AnimClip>(moveset.Moves.Length);
+            var moveFallback = clips.GetValueOrDefault("atk_1") ?? clips.GetValueOrDefault("idle");
             foreach (var m in moveset.Moves)
             {
                 string animName = registry.GetName(m.AnimStateId);
                 if (clips.TryGetValue(animName, out var clip))
                     byMove[m.MoveId] = clip;
+                else if (moveFallback is not null)
+                    byMove[m.MoveId] = moveFallback;
             }
 
-            int fw = System.Math.Max(1, dto.FrameSize.W);
+            int fw = System.Math.Max(1, dto.CellWidth ?? dto.FrameSize.W);
+            int fh = System.Math.Max(1, dto.CellHeight ?? dto.FrameSize.H);
+            float px = dto.PivotX ?? dto.Pivot.X;
+            float py = dto.PivotY ?? dto.Pivot.Y;
             int cols = System.Math.Max(1, sheetPixelWidth / fw);
 
             return (true, new AnimManifest
             {
                 SpriteSheetRelPath = dto.SpriteSheet,
                 FrameWidth = fw,
-                FrameHeight = System.Math.Max(1, dto.FrameSize.H),
-                Pivot = new Vector2(dto.Pivot.X, dto.Pivot.Y),
+                FrameHeight = fh,
+                Pivot = new Vector2(px, py),
                 RenderScale = dto.RenderScale > 0f ? dto.RenderScale : 1.0f,
                 Columns = cols,
                 ClipsByName = clips,
@@ -171,9 +181,15 @@ public static class AnimManifestLoader
         }
     }
 
-    private static void MapState(AnimClip?[] table, FighterStateId state, Dictionary<string, AnimClip> clips, string name)
+    private static void MapStateWithFallback(AnimClip?[] table, FighterStateId state, Dictionary<string, AnimClip> clips, params string[] candidates)
     {
-        if (clips.TryGetValue(name, out var clip))
-            table[(int)state] = clip;
+        foreach (var name in candidates)
+        {
+            if (clips.TryGetValue(name, out var clip))
+            {
+                table[(int)state] = clip;
+                return;
+            }
+        }
     }
 }

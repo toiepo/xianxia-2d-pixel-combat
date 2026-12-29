@@ -10,9 +10,8 @@ using Godot;
 namespace GameClient.Vfx;
 
 /// <summary>
-/// Consumes one-shot events from SimulationEventBuffer for additive pixel-art VFX,
-/// hit flashes, damage numbers, and camera shake; syncs ProjectileVisualNode pool directly
-/// to GameStateSnapshot.Projectiles by InstanceId with zero per-frame allocations.
+/// Consumes one-shot events from SimulationEventBuffer for per-character additive pixel-art VFX
+/// and syncs ProjectileVisualNode pool by InstanceId with zero per-frame allocations.
 /// </summary>
 public partial class FXManager : Node2D
 {
@@ -32,6 +31,10 @@ public partial class FXManager : Node2D
     private bool _highQuality = true;
     private bool _isBossMode;
     private int _bossPhase = 1;
+    private string _p1CharId = "sword_cultivator_01";
+    private string _p2CharId = "sword_cultivator_01";
+
+    private bool IsMirror => string.Equals(_p1CharId, _p2CharId, StringComparison.OrdinalIgnoreCase);
 
     public override void _Ready()
     {
@@ -46,17 +49,19 @@ public partial class FXManager : Node2D
 
     public void LoadVfxAssets(string assetsRoot)
     {
-        _vfxLib.LoadFromDirectory(Path.Combine(assetsRoot, "VFX", "combat"));
+        _vfxLib.LoadFromAssetsRoot(assetsRoot);
         foreach (var v in _vfxPool.All) v.InitMaterial(_vfxLib.AdditiveShader);
         foreach (var p in _projectilePool.All) p.InitMaterial(_vfxLib.AdditiveShader);
     }
 
     public void SetQuality(bool high) => _highQuality = high;
 
-    public void SetMatchVisualContext(bool isBossMode, int bossPhase)
+    public void SetMatchVisualContext(bool isBossMode, int bossPhase, string p1CharId = "sword_cultivator_01", string p2CharId = "sword_cultivator_01")
     {
         _isBossMode = isBossMode;
         _bossPhase = bossPhase;
+        _p1CharId = p1CharId;
+        _p2CharId = p2CharId;
     }
 
     public void ResetAllPools()
@@ -88,18 +93,23 @@ public partial class FXManager : Node2D
             var pos = new Vector2(ev.X.ToFloat() * PixelsPerUnit, -ev.Y.ToFloat() * PixelsPerUnit);
             sbyte actorFacing = ev.ActorIndex == 0 ? (p1View.Sprite.FlipH ? (sbyte)-1 : (sbyte)1)
                 : (p2View.Sprite.FlipH ? (sbyte)-1 : (sbyte)1);
-            VfxSpriteLibrary.GetOwnerPalette(ev.ActorIndex, _isBossMode, _bossPhase, out var actorTint, out var actorCore);
+            string actorChar = ev.ActorIndex == 0 ? _p1CharId : _p2CharId;
+            bool actorIsThunder = string.Equals(actorChar, "thunder_spear_01", StringComparison.OrdinalIgnoreCase);
+            VfxSpriteLibrary.GetCharacterPalette(actorChar, ev.ActorIndex, _isBossMode, _bossPhase, IsMirror, out var actorTint, out var actorCore);
 
             switch (ev.Type)
             {
                 case SimulationEventType.Vfx:
-                    SpawnNamedVfx(registry.GetName(ev.AssetId), pos, actorFacing, actorTint);
+                    SpawnNamedVfx(registry.GetName(ev.AssetId), pos, actorFacing, actorChar, actorTint, actorCore);
                     break;
 
                 case SimulationEventType.Hit:
-                    SpawnSheetOrFallback(VfxKind.HitSpark, VfxSheetId.HitSpark, 0, 4, pos, actorFacing,
-                        0.20f, actorTint, actorCore, hdr, scaleMul: 1.0f, rotRad: _rng.RandfRange(-0.45f, 0.45f),
-                        fallbackColor: new Color(2.2f, 1.5f, 0.6f));
+                    var hitSheet = actorIsThunder ? VfxSheetId.ThunderSpark : VfxSheetId.HitSpark;
+                    bool preserveHit = actorIsThunder && !(ev.ActorIndex == 1 && IsMirror);
+                    SpawnSheetOrFallback(VfxKind.HitSpark, hitSheet, 0, 4, pos, actorFacing,
+                        0.20f, preserveHit ? Colors.White : actorTint, actorCore, hdr,
+                        scaleMul: 1.0f, rotRad: _rng.RandfRange(-0.45f, 0.45f),
+                        fallbackColor: new Color(2.2f, 1.5f, 0.6f), preserveSourceColor: preserveHit);
                     _damagePool.Acquire().Play(pos + new Vector2(0f, -14f), ev.Value,
                         ev.TargetIndex == 0 ? new Color(2.0f, 0.6f, 0.5f) : new Color(2.2f, 2.0f, 0.7f));
                     if (ev.TargetIndex == 0) p1View.TriggerHitFlash();
@@ -108,7 +118,8 @@ public partial class FXManager : Node2D
                     break;
 
                 case SimulationEventType.Block:
-                    VfxSpriteLibrary.GetOwnerPalette(ev.TargetIndex, _isBossMode, _bossPhase, out var defTint, out var defCore);
+                    string defChar = ev.TargetIndex == 0 ? _p1CharId : _p2CharId;
+                    VfxSpriteLibrary.GetCharacterPalette(defChar, ev.TargetIndex, _isBossMode, _bossPhase, IsMirror, out var defTint, out var defCore);
                     sbyte wardFacing = ev.TargetIndex == 0 ? (p1View.Sprite.FlipH ? (sbyte)-1 : (sbyte)1)
                         : (p2View.Sprite.FlipH ? (sbyte)-1 : (sbyte)1);
                     SpawnSheetOrFallback(VfxKind.BlockRipple, VfxSheetId.GuardSpark, 0, 4, pos, wardFacing,
@@ -159,6 +170,8 @@ public partial class FXManager : Node2D
         foreach (var id in _activeProjectileViews.Keys)
             _staleProjectileIds.Add(id);
 
+        float hdr = _highQuality ? 1.65f : 1.0f;
+
         for (int i = 0; i < ProjectilePool.Capacity; i++)
         {
             ref readonly var p = ref pool.Items[i];
@@ -172,21 +185,36 @@ public partial class FXManager : Node2D
             }
 
             bool isTelegraph = p.AgeFrames < def.StartupFrames;
-            view.SyncState(p.InstanceId, def.Behavior, isTelegraph, p.Facing, p.OwnerIndex, p.Position, def.Hitbox,
-                p.AgeFrames, def.StartupFrames, p.LifetimeRemaining, _vfxLib, _isBossMode, _bossPhase, _highQuality, frozen, delta);
+            string ownerChar = p.OwnerIndex == 0 ? _p1CharId : _p2CharId;
+            view.SyncState(p.InstanceId, def.ProjectileName, def.Behavior, isTelegraph, p.Facing, p.OwnerIndex,
+                p.Position, def.Hitbox, p.AgeFrames, def.StartupFrames, p.LifetimeRemaining,
+                _vfxLib, ownerChar, _isBossMode, _bossPhase, IsMirror, _highQuality, frozen, delta);
+
+            // Spawn secondary ground lightning impact burst on thunder_dragon_pillar detonation (F3 HIGH only).
+            if (_highQuality && view.JustBecameActive && def.ProjectileName == "thunder_dragon_pillar")
+            {
+                var impactPos = new Vector2(p.Position.X.ToFloat() * PixelsPerUnit, 0f);
+                SpawnSheetOrFallback(VfxKind.HitSpark, VfxSheetId.ThunderSpark, 0, 4, impactPos, 1,
+                    0.26f, Colors.White, VfxSpriteLibrary.ThunderCore, hdr * 1.1f,
+                    scaleMul: 1.45f, rotRad: 0f, fallbackColor: VfxSpriteLibrary.ThunderVioletTint,
+                    preserveSourceColor: true);
+            }
         }
 
-        float hdr = _highQuality ? 1.65f : 1.0f;
         foreach (int staleId in _staleProjectileIds)
         {
             if (_activeProjectileViews.Remove(staleId, out var view))
             {
                 if (allowShatter && view.Behavior == ProjectileBehavior.Linear)
                 {
-                    VfxSpriteLibrary.GetOwnerPalette(view.LastOwnerIndex, _isBossMode, _bossPhase, out var tint, out var core);
-                    SpawnSheetOrFallback(VfxKind.QiBurstShatter, VfxSheetId.QiBurst, 4, 5,
-                        view.LastCenterWorldPos, view.LastFacing, 0.18f, tint, core, hdr,
-                        scaleMul: 1.0f, rotRad: 0f, fallbackColor: tint);
+                    string ownerChar = view.LastOwnerIndex == 0 ? _p1CharId : _p2CharId;
+                    VfxSpriteLibrary.GetCharacterPalette(ownerChar, view.LastOwnerIndex, _isBossMode, _bossPhase, IsMirror, out var tint, out var core);
+                    bool isThunderLance = string.Equals(view.LastProjectileName, "thunder_lance_01", StringComparison.Ordinal);
+                    bool preserve = isThunderLance && !view.WasReflected;
+                    SpawnSheetOrFallback(VfxKind.QiBurstShatter,
+                        isThunderLance ? VfxSheetId.ThunderLance : VfxSheetId.QiBurst, 4, 5,
+                        view.LastCenterWorldPos, view.LastFacing, 0.18f, preserve ? Colors.White : tint, core, hdr,
+                        scaleMul: 1.0f, rotRad: 0f, fallbackColor: tint, preserveSourceColor: preserve);
                 }
                 view.Unbind();
                 _projectilePool.Release(view);
@@ -203,8 +231,10 @@ public partial class FXManager : Node2D
         _afterimageTickCounter++;
         if (_afterimageTickCounter % 2 != 0) return;
 
-        TrySpawnAfterimage(in p1, p1View, registry, new Color(0.4f, 0.8f, 1.4f, 0.55f));
-        TrySpawnAfterimage(in p2, p2View, registry, new Color(1.4f, 0.45f, 0.45f, 0.55f));
+        VfxSpriteLibrary.GetCharacterPalette(_p1CharId, 0, _isBossMode, _bossPhase, IsMirror, out var c1, out _);
+        VfxSpriteLibrary.GetCharacterPalette(_p2CharId, 1, _isBossMode, _bossPhase, IsMirror, out var c2, out _);
+        TrySpawnAfterimage(in p1, p1View, registry, new Color(c1.R * 0.8f, c1.G * 0.8f, c1.B * 0.9f, 0.50f));
+        TrySpawnAfterimage(in p2, p2View, registry, new Color(c2.R * 0.8f, c2.G * 0.8f, c2.B * 0.9f, 0.50f));
     }
 
     public void TickEffects(float delta, bool pausedOrSuperFreeze, bool isHitstop)
@@ -238,12 +268,14 @@ public partial class FXManager : Node2D
         float hdr,
         float scaleMul,
         float rotRad,
-        Color fallbackColor)
+        Color fallbackColor,
+        bool preserveSourceColor = false)
     {
         var sheet = _vfxLib.GetSheet(sheetId);
         if (sheet?.Texture is not null)
         {
-            _vfxPool.Acquire().PlaySprite(kind, sheet, startFrame, endFrame, pos, facing, duration, tint, core, hdr, scaleMul, rotRad);
+            _vfxPool.Acquire().PlaySprite(kind, sheet, startFrame, endFrame, pos, facing, duration, tint, core, hdr,
+                scaleMul, rotRad, preserveSourceColor);
         }
         else
         {
@@ -251,11 +283,38 @@ public partial class FXManager : Node2D
         }
     }
 
-    private void SpawnNamedVfx(string vfxName, Vector2 pos, sbyte facing, Color actorTint)
+    private void SpawnNamedVfx(string vfxName, Vector2 pos, sbyte facing, string actorChar, Color actorTint, Color actorCore)
     {
         float hdrBoost = _highQuality ? 1.65f : 1.0f;
+        bool isThunder = string.Equals(actorChar, "thunder_spear_01", StringComparison.OrdinalIgnoreCase);
+        bool preserve = isThunder && !(actorChar == _p2CharId && IsMirror);
+
         switch (vfxName)
         {
+            case "thunder_thrust_01":
+            case "thunder_thrust_02":
+                SpawnSheetOrFallback(VfxKind.SlashHorizontal, VfxSheetId.ThunderThrust, 0, 4, pos, facing, 0.16f,
+                    preserve ? Colors.White : actorTint, actorCore, hdrBoost, scaleMul: 1.0f, rotRad: 0f,
+                    fallbackColor: actorTint, preserveSourceColor: preserve);
+                break;
+            case "thunder_thrust_up_03":
+                // Flip angle & presentation nudge symmetrically by facing to track the real spear tip without touching moveset.json.
+                SpawnSheetOrFallback(VfxKind.SlashVerticalDown, VfxSheetId.ThunderThrust, 0, 4,
+                    pos + new Vector2(facing * -4.0f, -5.5f), facing, 0.22f,
+                    preserve ? Colors.White : actorTint, actorCore, hdrBoost * 1.1f, scaleMul: 1.18f,
+                    rotRad: facing >= 0 ? -0.52f : 0.52f, fallbackColor: actorTint, preserveSourceColor: preserve);
+                break;
+            case "thunder_thrust_air_01":
+                SpawnSheetOrFallback(VfxKind.SlashDiagonalAir, VfxSheetId.ThunderThrust, 0, 4,
+                    pos + new Vector2(facing * 5.5f, 4.8f), facing, 0.17f,
+                    preserve ? Colors.White : actorTint, actorCore, hdrBoost, scaleMul: 0.96f,
+                    rotRad: facing >= 0 ? 0.52f : -0.52f, fallbackColor: actorTint, preserveSourceColor: preserve);
+                break;
+            case "thunder_dash_01":
+                SpawnSheetOrFallback(VfxKind.DashStreak, VfxSheetId.ThunderDash, 0, 3, pos, facing, 0.22f,
+                    preserve ? Colors.White : actorTint, actorCore, hdrBoost, scaleMul: 1.08f, rotRad: 0f,
+                    fallbackColor: actorTint, preserveSourceColor: preserve);
+                break;
             case "slash_arc_01":
                 _vfxPool.Acquire().Play(VfxKind.SlashHorizontal, pos, facing, 0.15f, actorTint * hdrBoost * 0.85f);
                 break;
@@ -271,11 +330,16 @@ public partial class FXManager : Node2D
                 break;
             case "qi_burst_01":
                 SpawnSheetOrFallback(VfxKind.QiBurst, VfxSheetId.ParryFlash, 0, 2, pos, facing, 0.12f,
-                    actorTint, VfxSpriteLibrary.WhiteCore, hdrBoost, scaleMul: 0.42f, rotRad: 0f,
+                    actorTint, actorCore, hdrBoost, scaleMul: 0.42f, rotRad: 0f,
                     fallbackColor: new Color(0.6f, 1.7f, 2.4f));
                 break;
             case "dash_streak_01":
-                _vfxPool.Acquire().Play(VfxKind.DashStreak, pos, facing, 0.24f, actorTint * (hdrBoost * 0.75f));
+                if (isThunder)
+                    SpawnSheetOrFallback(VfxKind.DashStreak, VfxSheetId.ThunderDash, 0, 3, pos, facing, 0.22f,
+                        preserve ? Colors.White : actorTint, actorCore, hdrBoost, scaleMul: 1.0f, rotRad: 0f,
+                        fallbackColor: actorTint, preserveSourceColor: preserve);
+                else
+                    _vfxPool.Acquire().Play(VfxKind.DashStreak, pos, facing, 0.24f, actorTint * (hdrBoost * 0.75f));
                 break;
         }
     }

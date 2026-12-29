@@ -1,0 +1,204 @@
+{
+  "moves": [
+    {
+      "move_id": "atk_1",
+      "anim_state": "atk_1",
+      "trigger_input": "attack",
+      "is_chain_only": false,
+      "usable_in": ["ground"],
+      "total_frames": 18,
+      "clash_priority": 1,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": {
+        "on_hit": { "window_start": 9, "into": ["atk_2", "dash", "skill_1", "skill_2", "ult_cast"] },
+        "on_block": { "window_start": 10, "into": ["atk_2", "dash", "skill_1"] },
+        "on_whiff": { "window_start": 13, "into": ["dash"] }
+      },
+      "pve": { "qi_cost": 0, "cooldown_frames": 0, "damage": 62, "qi_gain": 10, "hitstun_frames": 13, "blockstun_frames": 8, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 11 },
+      "pvp": { "qi_cost": 0, "cooldown_frames": 0, "damage": 48, "qi_gain": 8, "hitstun_frames": 12, "blockstun_frames": 7, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 10 },
+      "timeline_events": [
+        { "type": "sfx", "frame": 3, "sfx_id": "sword_swing_light" },
+        { "type": "vfx", "frame": 5, "vfx_id": "thunder_thrust_01", "offset_x": 2.0, "offset_y": 1.65 },
+        {
+          "type": "hitbox",
+          "hit_id": 1,
+          "start_frame": 5,
+          "end_frame": 9,
+          "box": { "offset_x": 2.05, "offset_y": 1.65, "width": 3.0, "height": 1.45 },
+          "knockback": { "x": 3.2, "y": 0.0 },
+          "launch": false,
+          "override": null
+        }
+      ]
+    },
+    {
+      "move_id": "atk_2",
+      "anim_state": "atk_2",
+      "trigger_input": "attack",
+      "is_chain_only": true,
+      "usable_in": ["ground"],
+      "total_frames": 21,
+      "clash_priority": 1,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": {
+        "on_hit": { "window_start": 10, "into": ["atk_3", "dash", "skill_1", "skill_2", "ult_cast"] },
+        "on_block": { "window_start": 11, "into": ["atk_3", "dash", "skill_1"] },
+        "on_whiff": { "window_start": 15, "into": ["dash"] }
+      },
+      "pve": { "qi_cost": 0, "cooldown_frames": 0, "damage": 78, "qi_gain": 12, "hitstun_frames": 15, "blockstun_frames": 9, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 13 },
+      "pvp": { "qi_cost": 0, "cooldown_frames": 0, "damage": 62, "qi_gain": 10, "hitstun_frames": 14, "blockstun_frames": 8, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 12 },
+      "timeline_events": [
+        { "type": "velocity", "start_frame": 3, "end_frame": 7, "vx": 6.0, "vy": 0.0, "override_gravity": false },
+        { "type": "sfx", "frame": 4, "sfx_id": "sword_swing_mid" },
+        { "type": "vfx", "frame": 6, "vfx_id": "thunder_thrust_02", "offset_x": 2.2, "offset_y": 1.70 },
+        {
+          "type": "hitbox",
+          "hit_id": 1,
+          "start_frame": 6,
+          "end_frame": 10,
+          "box": { "offset_x": 2.2, "offset_y": 1.70, "width": 3.25, "height": 1.55 },
+          "knockback": { "x": 3.8, "y": 0.0 },
+          "launch": false,
+          "override": null
+        }
+      ]
+    },
+    {
+      "move_id": "atk_3",
+      "anim_state": "atk_3",
+      "trigger_input": "attack",
+      "is_chain_only": true,
+      "usable_in": ["ground"],
+      "total_frames": 27,
+      "clash_priority": 2,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": {
+        "on_hit": { "window_start": 13, "into": ["dash", "skill_1", "skill_2", "ult_cast"] },
+        "on_block": { "window_start": 15, "into": ["dash"] },
+        "on_whiff": { "window_start": 20, "into": ["dash"] }
+      },
+      "pve": { "qi_cost": 0, "cooldown_frames": 0, "damage": 110, "qi_gain": 16, "hitstun_frames": 22, "blockstun_frames": 11, "hitstop_frames": 6, "chip_damage": 0, "guard_damage": 19 },
+      "pvp": { "qi_cost": 0, "cooldown_frames": 0, "damage": 88, "qi_gain": 14, "hitstun_frames": 19, "blockstun_frames": 10, "hitstop_frames": 6, "chip_damage": 0, "guard_damage": 16 },
+      "timeline_events": [
+        { "type": "velocity", "start_frame": 4, "end_frame": 9, "vx": 7.0, "vy": 0.0, "override_gravity": false },
+        { "type": "sfx", "frame": 5, "sfx_id": "sword_swing_heavy" },
+        { "type": "vfx", "frame": 7, "vfx_id": "thunder_thrust_up_03", "offset_x": 2.1, "offset_y": 2.25 },
+        {
+          "type": "hitbox",
+          "hit_id": 1,
+          "start_frame": 7,
+          "end_frame": 12,
+          "box": { "offset_x": 2.3, "offset_y": 2.1, "width": 3.5, "height": 2.4 },
+          "knockback": { "x": 4.5, "y": 8.5 },
+          "launch": true,
+          "override": null
+        }
+      ]
+    },
+    {
+      "move_id": "air_atk_1",
+      "anim_state": "air_atk_1",
+      "trigger_input": "attack",
+      "is_chain_only": false,
+      "usable_in": ["air"],
+      "total_frames": 16,
+      "clash_priority": 1,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": {
+        "on_hit": { "window_start": 8, "into": ["dash", "skill_1", "skill_2", "ult_cast"] },
+        "on_whiff": { "window_start": 12, "into": ["dash"] }
+      },
+      "pve": { "qi_cost": 0, "cooldown_frames": 0, "damage": 54, "qi_gain": 8, "hitstun_frames": 12, "blockstun_frames": 7, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 10 },
+      "pvp": { "qi_cost": 0, "cooldown_frames": 0, "damage": 44, "qi_gain": 6, "hitstun_frames": 11, "blockstun_frames": 6, "hitstop_frames": 4, "chip_damage": 0, "guard_damage": 8 },
+      "timeline_events": [
+        { "type": "sfx", "frame": 2, "sfx_id": "sword_swing_light" },
+        { "type": "vfx", "frame": 4, "vfx_id": "thunder_thrust_air_01", "offset_x": 1.85, "offset_y": 1.25 },
+        {
+          "type": "hitbox",
+          "hit_id": 1,
+          "start_frame": 4,
+          "end_frame": 8,
+          "box": { "offset_x": 1.95, "offset_y": 1.45, "width": 2.9, "height": 1.75 },
+          "knockback": { "x": 3.0, "y": 1.5 },
+          "launch": false,
+          "override": null
+        }
+      ]
+    },
+    {
+      "move_id": "skill_1",
+      "anim_state": "skill_1",
+      "trigger_input": "skill1",
+      "usable_in": ["ground", "air"],
+      "total_frames": 24,
+      "clash_priority": 1,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": { "on_whiff": { "window_start": 18, "into": ["dash"] } },
+      "pve": { "qi_cost": 20, "cooldown_frames": 140, "damage": 0, "qi_gain": 0, "hitstun_frames": 0, "blockstun_frames": 0, "hitstop_frames": 0, "chip_damage": 0, "guard_damage": 0 },
+      "pvp": { "qi_cost": 25, "cooldown_frames": 170, "damage": 0, "qi_gain": 0, "hitstun_frames": 0, "blockstun_frames": 0, "hitstop_frames": 0, "chip_damage": 0, "guard_damage": 0 },
+      "timeline_events": [
+        { "type": "sfx", "frame": 5, "sfx_id": "sword_wave_cast" },
+        { "type": "vfx", "frame": 9, "vfx_id": "qi_burst_01", "offset_x": 1.5, "offset_y": 1.7 },
+        { "type": "spawn_projectile", "frame": 9, "projectile_id": "thunder_lance_01", "offset_x": 1.8, "offset_y": 1.7 }
+      ]
+    },
+    {
+      "move_id": "skill_2",
+      "anim_state": "skill_2",
+      "trigger_input": "skill2",
+      "usable_in": ["ground", "air"],
+      "total_frames": 26,
+      "clash_priority": 2,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": {
+        "on_hit": { "window_start": 15, "into": ["atk_1", "ult_cast"] },
+        "on_block": { "window_start": 19, "into": ["dash"] }
+      },
+      "pve": { "qi_cost": 25, "cooldown_frames": 195, "damage": 115, "qi_gain": 0, "hitstun_frames": 18, "blockstun_frames": 10, "hitstop_frames": 5, "chip_damage": 12, "guard_damage": 20 },
+      "pvp": { "qi_cost": 30, "cooldown_frames": 225, "damage": 88, "qi_gain": 0, "hitstun_frames": 15, "blockstun_frames": 9, "hitstop_frames": 5, "chip_damage": 8, "guard_damage": 18 },
+      "timeline_events": [
+        { "type": "flag", "flag": "iframe", "start_frame": 3, "end_frame": 14 },
+        { "type": "flag", "flag": "ignore_pushbox", "start_frame": 3, "end_frame": 14 },
+        { "type": "velocity", "start_frame": 3, "end_frame": 13, "vx": 21.0, "vy": 0.0, "override_gravity": true },
+        { "type": "sfx", "frame": 3, "sfx_id": "sword_dash_through" },
+        { "type": "vfx", "frame": 3, "vfx_id": "thunder_dash_01", "offset_x": 0.2, "offset_y": 1.55 },
+        {
+          "type": "hitbox",
+          "hit_id": 1,
+          "start_frame": 4,
+          "end_frame": 13,
+          "box": { "offset_x": 1.35, "offset_y": 1.55, "width": 3.1, "height": 1.7 },
+          "knockback": { "x": 5.0, "y": 2.5 },
+          "launch": true,
+          "override": null
+        }
+      ]
+    },
+    {
+      "move_id": "ult_cast",
+      "anim_state": "ult_cast",
+      "trigger_input": "ultimate",
+      "usable_in": ["ground", "air"],
+      "total_frames": 48,
+      "clash_priority": 5,
+      "is_unblockable": false,
+      "is_parryable": true,
+      "cancel_rules": {},
+      "pve": { "qi_cost": 100, "cooldown_frames": 0, "damage": 0, "qi_gain": 0, "hitstun_frames": 0, "blockstun_frames": 0, "hitstop_frames": 0, "chip_damage": 0, "guard_damage": 0 },
+      "pvp": { "qi_cost": 100, "cooldown_frames": 0, "damage": 0, "qi_gain": 0, "hitstun_frames": 0, "blockstun_frames": 0, "hitstop_frames": 0, "chip_damage": 0, "guard_damage": 0 },
+      "timeline_events": [
+        { "type": "flag", "flag": "iframe", "start_frame": 0, "end_frame": 20 },
+        { "type": "velocity", "start_frame": 0, "end_frame": 32, "vx": 0.0, "vy": 0.0, "override_gravity": true },
+        { "type": "super_freeze", "frame": 1, "duration_frames": 24, "cutscene_id": "ult_thunder_dragon_intro", "camera_zoom": 1.35 },
+        { "type": "sfx", "frame": 2, "sfx_id": "ult_cast_voice" },
+        { "type": "spawn_projectile", "frame": 14, "projectile_id": "thunder_dragon_pillar", "spawn_anchor": "floor_below_target", "offset_x": 0.0, "offset_y": 0.0 }
+      ]
+    }
+  ]
+}

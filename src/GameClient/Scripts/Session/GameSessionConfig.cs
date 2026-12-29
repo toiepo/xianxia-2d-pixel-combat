@@ -20,6 +20,7 @@ public partial class GameSessionConfig : Node
     }
     public BattleMode SelectedBattleMode { get; set; } = BattleMode.PvPLocal;
     public bool VsAiEnabled { get; set; } = false;
+    public bool RandomizeP2 { get; set; } = false;
     public string AiDifficulty { get; set; } = "normal";
     public string BossConfigRelPath { get; set; } = "Characters/boss_sword_demon_01/boss_config.json";
     public bool OpenModeSelectOnMenu { get; set; } = false;

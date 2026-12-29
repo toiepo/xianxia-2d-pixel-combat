@@ -19,6 +19,7 @@ Thumbs.db
 
 # Recordings / Large local media
 *.mp4
+_raw_backup/
 
 # Environment / Secrets
 .env
