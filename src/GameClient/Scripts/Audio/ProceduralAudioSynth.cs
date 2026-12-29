@@ -13,7 +13,10 @@ public static class ProceduralAudioSynth
     public static AudioStreamWav? CreateBgmLoop(string trackName) => trackName switch
     {
         "bgm_menu" => BuildBgmLoop(mode: 0),
+        "bgm_duel_calm" => BuildBgmLoop(mode: 0),
+        "bgm_duel_fierce" => BuildBgmLoop(mode: 1),
         "bgm_battle" => BuildBgmLoop(mode: 1),
+        "bgm_boss_p1" => BuildBgmLoop(mode: 1),
         "bgm_boss_p2" => BuildBgmLoop(mode: 2),
         _ => null
     };

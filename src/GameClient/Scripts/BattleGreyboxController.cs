@@ -65,6 +65,8 @@ public partial class BattleGreyboxController : Node2D
     private int _p1TotalDmg, _p2TotalDmg, _p1MaxCombo, _p2MaxCombo;
     private bool _matchEndShown;
     private float _hudAlpha = 1f;
+    private float _koSlowMoTimer;
+    private ColorRect _koFlash = null!;
 
     public override void _Ready()
     {
@@ -138,13 +140,23 @@ public partial class BattleGreyboxController : Node2D
         _matchEndOverlay.ModeSelectRequested += () => ReturnToMenu(openModeSelect: true);
         _matchEndOverlay.MainMenuRequested += () => ReturnToMenu(openModeSelect: false);
         _safeArea.AddChild(_matchEndOverlay);
+
+        _koFlash = new ColorRect
+        {
+            Color = new Color(1.0f, 0.96f, 0.88f, 0.0f),
+            MouseFilter = Control.MouseFilterEnum.Ignore
+        };
+        _koFlash.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        hudLayer.AddChild(_koFlash);
     }
 
     public override void _UnhandledKeyInput(InputEvent @event)
     {
         if (@event is not InputEventKey key || !key.Pressed || key.Echo) return;
 
-        if (key.Keycode == Key.F8) { _safeArea.ToggleSimulate20x9(); return; }
+        bool devMode = AssetPathResolver.IsDevMode();
+        bool isTraining = _sim?.Match.BattleMode == BattleMode.Training;
+        if (key.Keycode == Key.F8 && devMode) { _safeArea.ToggleSimulate20x9(); return; }
 
         if (key.Keycode == Key.Escape)
         {
@@ -172,21 +184,29 @@ public partial class BattleGreyboxController : Node2D
 
         switch (key.Keycode)
         {
-            case Key.F1: _debugRenderer.ToggleOverlay(); break;
+            case Key.F1 when isTraining || devMode:
+                _debugRenderer.ToggleOverlay();
+                break;
             case Key.F3:
                 _vfxQuality.ToggleQuality();
                 _fxManager.SetQuality(_vfxQuality.IsHighQuality);
                 _stage.SetVfxHighQuality(_vfxQuality.IsHighQuality);
-                GameSessionConfig.GetOrCreateFallback().VfxHighQuality = _vfxQuality.IsHighQuality;
+                var vfxCfg = GameSessionConfig.GetOrCreateFallback();
+                vfxCfg.VfxHighQuality = _vfxQuality.IsHighQuality;
+                vfxCfg.SaveSettings();
                 break;
-            case Key.F4: CycleTestMode(); break;
-            case Key.F5: TryHotReload(); break;
-            case Key.F6 when _sim is not null:
+            case Key.F4 when devMode:
+                CycleTestMode();
+                break;
+            case Key.F5 when devMode:
+                TryHotReload();
+                break;
+            case Key.F6 when _sim is not null && (isTraining || devMode):
                 _savedSnapshot = _sim.SaveSnapshot();
                 _hasSavedSnapshot = true;
                 _lastReloadMsg = $"Snapshot saved (tick {_savedSnapshot.SimulationTick})";
                 break;
-            case Key.F7 when _sim is not null && _hasSavedSnapshot:
+            case Key.F7 when _sim is not null && _hasSavedSnapshot && (isTraining || devMode):
                 _sim.LoadSnapshot(in _savedSnapshot);
                 ResetPresentationState();
                 SyncBossPalette();
@@ -213,7 +233,13 @@ public partial class BattleGreyboxController : Node2D
         bool simFrozen = _pauseOverlay.Visible || _trainingOverlay.IsMenuOpen || _cutscene.IsBlockingSimulation;
         if (!simFrozen)
         {
-            _accumulator += System.Math.Min(delta, 0.1);
+            float simPace = 1.0f;
+            if (_koSlowMoTimer > 0f)
+            {
+                _koSlowMoTimer = System.Math.Max(0f, _koSlowMoTimer - dt);
+                simPace = 0.28f;
+            }
+            _accumulator += System.Math.Min(delta, 0.1) * simPace;
             while (_accumulator >= FixedDt)
             {
                 int nextTick = _sim.Tick + 1;
@@ -239,11 +265,18 @@ public partial class BattleGreyboxController : Node2D
 
                 for (int ei = 0; ei < _sim.Events.Count; ei++)
                 {
-                    if (_sim.Events.Items[ei].Type == SimulationEventType.BossPhaseChanged)
+                    var evType = _sim.Events.Items[ei].Type;
+                    if (evType == SimulationEventType.BossPhaseChanged)
                     {
                         SyncBossPalette();
                         _audio.PlayBgm("bgm_boss_p2");
-                        _camera.AddShake(5.5f, 0.25f);
+                        _camera.AddDirectionalShake(6.0f, 0.28f, Vector2.Zero);
+                    }
+                    else if (evType == SimulationEventType.Ko)
+                    {
+                        _koSlowMoTimer = 0.40f;
+                        _koFlash.Color = new Color(1.0f, 0.96f, 0.88f, 0.65f);
+                        _camera.AddDirectionalShake(8.0f, 0.28f, Vector2.Zero);
                     }
                 }
 
@@ -315,8 +348,17 @@ public partial class BattleGreyboxController : Node2D
             }
         }
 
+        if (_koFlash.Color.A > 0.005f)
+        {
+            var fc = _koFlash.Color;
+            fc.A = Mathf.Max(0f, fc.A - dt * 2.4f);
+            _koFlash.Color = fc;
+        }
+
         bool isTraining = _sim.Match.BattleMode == BattleMode.Training;
-        string dbgText = $"F1 Dbg:{(_debugRenderer.OverlayEnabled ? "ON" : "OFF")} | F3:{(_vfxQuality.IsHighQuality ? "HIGH" : "LOW")} | F4:{_testMode} | F8 Safe:{(_safeArea.Simulate20x9 ? "ON" : "OFF")} | F5/F6/F7 — {_lastReloadMsg}";
+        string dbgText = AssetPathResolver.IsDevMode()
+            ? $"F1 Dbg:{(_debugRenderer.OverlayEnabled ? "ON" : "OFF")} | F3:{(_vfxQuality.IsHighQuality ? "HIGH" : "LOW")} | F4:{_testMode} | F8 Safe:{(_safeArea.Simulate20x9 ? "ON" : "OFF")} | F5/F6/F7 — {_lastReloadMsg}"
+            : $"F1 Hitbox:{(_debugRenderer.OverlayEnabled ? "ON" : "OFF")} | F3 VFX:{(_vfxQuality.IsHighQuality ? "HIGH" : "LOW")} | F6/F7 State | Alt+Enter Fullscreen";
         _hud.SyncFromSimulation(_sim, dt, !introActive && (_debugRenderer.OverlayEnabled || isTraining), dbgText);
         if (isTraining)
             _trainingOverlay.SyncStats(_sim, _debugRenderer.OverlayEnabled);
@@ -388,9 +430,10 @@ public partial class BattleGreyboxController : Node2D
     private void SyncBgmForCurrentMatch()
     {
         if (_sim is null) return;
-        string track = (_sim.Match.BattleMode == BattleMode.PvEBoss && _sim.Match.BossPhase >= 2)
-            ? "bgm_boss_p2"
-            : "bgm_battle";
+        string track = AudioManager.ResolveBattleBgm(
+            GameSessionConfig.GetOrCreateFallback().StageId,
+            _sim.Match.BattleMode == BattleMode.PvEBoss,
+            _sim.Match.BossPhase);
         _audio.PlayBgm(track);
     }
 
@@ -426,6 +469,8 @@ public partial class BattleGreyboxController : Node2D
 
     private void ResetPresentationState()
     {
+        _koSlowMoTimer = 0f;
+        if (_koFlash is not null) _koFlash.Color = new Color(1f, 0.96f, 0.88f, 0f);
         _fxManager.ResetAllPools();
         _p1Sprite.ResetEffects();
         _p2Sprite.ResetEffects();
@@ -670,7 +715,7 @@ public partial class BattleGreyboxController : Node2D
         return cfg.SelectedBattleMode == BattleMode.PvEBoss ? "sword_cultivator_01" : cfg.P2CharacterId;
     }
 
-    private string ResolveAssetsRoot() => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
+    private string ResolveAssetsRoot() => AssetPathResolver.ResolveAssetsRoot();
     private string GetCharDir(string charId) => Path.Combine(_assetsRoot, "Characters", charId);
     private string GetStageDir(string stageId)
     {

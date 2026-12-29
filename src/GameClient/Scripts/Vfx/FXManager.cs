@@ -86,6 +86,7 @@ public partial class FXManager : Node2D
         ArenaCameraController camera)
     {
         float hdr = _highQuality ? 1.65f : 1.0f;
+        camera.SetLowVfx(!_highQuality);
 
         for (int i = 0; i < events.Count; i++)
         {
@@ -93,6 +94,7 @@ public partial class FXManager : Node2D
             var pos = new Vector2(ev.X.ToFloat() * PixelsPerUnit, -ev.Y.ToFloat() * PixelsPerUnit);
             sbyte actorFacing = ev.ActorIndex == 0 ? (p1View.Sprite.FlipH ? (sbyte)-1 : (sbyte)1)
                 : (p2View.Sprite.FlipH ? (sbyte)-1 : (sbyte)1);
+            var hitDir = new Vector2(actorFacing, ev.DurationFrames >= 5 ? -0.35f : 0.0f);
             string actorChar = ev.ActorIndex == 0 ? _p1CharId : _p2CharId;
             bool actorIsThunder = string.Equals(actorChar, "thunder_spear_01", StringComparison.OrdinalIgnoreCase);
             VfxSpriteLibrary.GetCharacterPalette(actorChar, ev.ActorIndex, _isBossMode, _bossPhase, IsMirror, out var actorTint, out var actorCore);
@@ -114,7 +116,8 @@ public partial class FXManager : Node2D
                         ev.TargetIndex == 0 ? new Color(2.0f, 0.6f, 0.5f) : new Color(2.2f, 2.0f, 0.7f));
                     if (ev.TargetIndex == 0) p1View.TriggerHitFlash();
                     else if (ev.TargetIndex == 1) p2View.TriggerHitFlash();
-                    camera.AddShake(ev.DurationFrames >= 5 ? 4.5f : 2.5f, 0.14f);
+                    bool heavyHit = ev.DurationFrames >= 5 || ev.Value >= 85;
+                    camera.AddDirectionalShake(heavyHit ? 5.0f : 2.0f, heavyHit ? 0.16f : 0.10f, hitDir);
                     break;
 
                 case SimulationEventType.Block:
@@ -125,35 +128,35 @@ public partial class FXManager : Node2D
                     SpawnSheetOrFallback(VfxKind.BlockRipple, VfxSheetId.GuardSpark, 0, 4, pos, wardFacing,
                         0.20f, defTint, defCore, hdr, scaleMul: 1.0f, rotRad: 0f,
                         fallbackColor: new Color(0.8f, 1.5f, 2.2f));
-                    camera.AddShake(1.8f, 0.08f);
+                    camera.AddDirectionalShake(1.8f, 0.08f, new Vector2(-wardFacing, 0f));
                     break;
 
                 case SimulationEventType.Parry:
                     SpawnSheetOrFallback(VfxKind.ParryFlash, VfxSheetId.ParryFlash, 0, 4, pos, actorFacing,
                         0.26f, VfxSpriteLibrary.ParryClashTint, VfxSpriteLibrary.WhiteCore, hdr * 1.1f,
                         scaleMul: 1.0f, rotRad: 0f, fallbackColor: new Color(2.5f, 2.2f, 1.0f));
-                    camera.AddShake(5.0f, 0.18f);
+                    camera.AddDirectionalShake(5.5f, 0.18f, hitDir);
                     break;
 
                 case SimulationEventType.Clash:
                     SpawnSheetOrFallback(VfxKind.ClashSpark, VfxSheetId.ParryFlash, 0, 4, pos, 1,
                         0.28f, VfxSpriteLibrary.ParryClashTint, VfxSpriteLibrary.WhiteCore, hdr * 1.15f,
                         scaleMul: 1.15f, rotRad: 0.3f, fallbackColor: new Color(2.5f, 1.9f, 0.8f));
-                    camera.AddShake(6.0f, 0.2f);
+                    camera.AddDirectionalShake(6.5f, 0.20f, Vector2.Zero);
                     break;
 
                 case SimulationEventType.GuardBreak:
                     SpawnSheetOrFallback(VfxKind.GuardBreakBurst, VfxSheetId.GuardSpark, 0, 4, pos, actorFacing,
                         0.32f, VfxSpriteLibrary.GuardBreakTint, VfxSpriteLibrary.WhiteCore, hdr * 1.1f,
                         scaleMul: 1.35f, rotRad: 0f, fallbackColor: new Color(2.2f, 0.5f, 0.4f));
-                    camera.AddShake(7.0f, 0.25f);
+                    camera.AddDirectionalShake(7.5f, 0.26f, hitDir);
                     break;
 
                 case SimulationEventType.SuperFreeze:
                     SpawnSheetOrFallback(VfxKind.QiBurst, VfxSheetId.ParryFlash, 0, 4, pos, actorFacing,
                         0.38f, actorTint, actorCore, hdr * 1.15f, scaleMul: 1.25f, rotRad: 0f,
                         fallbackColor: new Color(1.6f, 2.0f, 2.6f));
-                    camera.AddShake(4.0f, 0.22f);
+                    camera.AddDirectionalShake(4.5f, 0.22f, Vector2.Zero);
                     break;
             }
         }

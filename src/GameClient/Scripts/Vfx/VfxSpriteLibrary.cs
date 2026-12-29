@@ -133,13 +133,7 @@ public sealed class VfxSpriteLibrary
     private void EnsureShaderLoaded()
     {
         if (AdditiveShader is not null) return;
-        AdditiveShader = ResourceLoader.Load<Shader>(ShaderPath);
-        if (AdditiveShader is null)
-        {
-            string absShaderPath = ProjectSettings.GlobalizePath(ShaderPath);
-            if (File.Exists(absShaderPath))
-                AdditiveShader = new Shader { Code = File.ReadAllText(absShaderPath) };
-        }
+        AdditiveShader = GD.Load<Shader>(ShaderPath);
     }
 
     private static VfxSheetSpec? LoadSheet(

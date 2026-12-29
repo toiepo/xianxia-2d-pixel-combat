@@ -20,6 +20,8 @@ public partial class SettingsPanelView : PanelContainer
     private Label _bgmVal = null!;
     private Label _sfxVal = null!;
     private Button _vfxBtn = null!;
+    private Button _displayBtn = null!;
+    private Button _vsyncBtn = null!;
     private Button _safeBtn = null!;
     private Button _backBtn = null!;
 
@@ -43,20 +45,26 @@ public partial class SettingsPanelView : PanelContainer
 
         (_masterSlider, _masterVal) = AddSliderRow(root, "Master Volume", v =>
         {
-            GameSessionConfig.GetOrCreateFallback().MasterVolume = v;
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.MasterVolume = v;
             GameSessionConfig.SetBusVolume("Master", v);
+            cfg.SaveSettings();
             _masterVal.Text = $"{(int)Mathf.Round(v * 100)}%";
         });
         (_bgmSlider, _bgmVal) = AddSliderRow(root, "BGM Volume", v =>
         {
-            GameSessionConfig.GetOrCreateFallback().BgmVolume = v;
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.BgmVolume = v;
             GameSessionConfig.SetBusVolume("BGM", v);
+            cfg.SaveSettings();
             _bgmVal.Text = $"{(int)Mathf.Round(v * 100)}%";
         });
         (_sfxSlider, _sfxVal) = AddSliderRow(root, "SFX Volume", v =>
         {
-            GameSessionConfig.GetOrCreateFallback().SfxVolume = v;
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.SfxVolume = v;
             GameSessionConfig.SetBusVolume("SFX", v);
+            cfg.SaveSettings();
             _sfxVal.Text = $"{(int)Mathf.Round(v * 100)}%";
         });
 
@@ -66,12 +74,38 @@ public partial class SettingsPanelView : PanelContainer
             GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
             var cfg = GameSessionConfig.GetOrCreateFallback();
             cfg.VfxHighQuality = !cfg.VfxHighQuality;
+            cfg.SaveSettings();
             RefreshLabels();
             VfxQualityChanged?.Invoke(cfg.VfxHighQuality);
         };
         root.AddChild(_vfxBtn);
 
+        _displayBtn = MakeButton("");
+        _displayBtn.Pressed += () =>
+        {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.IsFullscreen = !cfg.IsFullscreen;
+            cfg.ApplyDisplaySettings();
+            cfg.SaveSettings();
+            RefreshLabels();
+        };
+        root.AddChild(_displayBtn);
+
+        _vsyncBtn = MakeButton("");
+        _vsyncBtn.Pressed += () =>
+        {
+            GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.VSyncEnabled = !cfg.VSyncEnabled;
+            cfg.ApplyDisplaySettings();
+            cfg.SaveSettings();
+            RefreshLabels();
+        };
+        root.AddChild(_vsyncBtn);
+
         _safeBtn = MakeButton("");
+        _safeBtn.Visible = AssetPathResolver.IsDevMode();
         _safeBtn.Pressed += () =>
         {
             GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
@@ -107,6 +141,8 @@ public partial class SettingsPanelView : PanelContainer
     {
         var cfg = GameSessionConfig.GetOrCreateFallback();
         _vfxBtn.Text = $"VFX Quality: {(cfg.VfxHighQuality ? "High" : "Low")}";
+        _displayBtn.Text = $"Display: {(cfg.IsFullscreen ? "Fullscreen" : "Windowed")} (Alt+Enter)";
+        _vsyncBtn.Text = $"VSync: {(cfg.VSyncEnabled ? "ON" : "OFF")}";
         _safeBtn.Text = $"Safe Area 20:9 (F8): {(cfg.SimulateSafeArea20x9 ? "ON" : "OFF")}";
     }
 

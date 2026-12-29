@@ -64,7 +64,7 @@ public partial class MainMenuController : Node2D
         audio.PlayBgm("bgm_menu");
 
         var reg = new StringIdRegistry();
-        _assetsRoot = Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
+        _assetsRoot = AssetPathResolver.ResolveAssetsRoot();
         var arena = JsonDataLoader.LoadArenaFromFile(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01", "arena.json"), reg);
         if (arena.Success && arena.Value is not null)
             _stage.SetArena(arena.Value);
@@ -97,12 +97,14 @@ public partial class MainMenuController : Node2D
         if (@event is not InputEventKey key || !key.Pressed || key.Echo)
             return;
 
-        if (key.Keycode == Key.F8) { _safeArea.ToggleSimulate20x9(); return; }
+        if (key.Keycode == Key.F8 && AssetPathResolver.IsDevMode()) { _safeArea.ToggleSimulate20x9(); return; }
         if (key.Keycode == Key.F3)
         {
             _vfxQuality.ToggleQuality();
             _diorama.SetVfxHighQuality(_vfxQuality.IsHighQuality);
-            GameSessionConfig.GetOrCreateFallback().VfxHighQuality = _vfxQuality.IsHighQuality;
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.VfxHighQuality = _vfxQuality.IsHighQuality;
+            cfg.SaveSettings();
             return;
         }
         if (_charSelectPanel.Visible)

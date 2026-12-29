@@ -21,6 +21,7 @@ public partial class AudioManager : Node
     private readonly Dictionary<string, AudioStream> _sfxClips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AudioStream> _bgmClips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ulong> _sfxLastPlayedMs = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _loggedBgmTracks = new(StringComparer.Ordinal);
     private readonly List<AudioStreamPlayer> _sfxPool = new(SfxPoolSize);
     private readonly long[] _slotStamp = new long[SfxPoolSize];
     private readonly RandomNumberGenerator _rng = new();
@@ -33,7 +34,7 @@ public partial class AudioManager : Node
     private string _assetsRoot = "";
     private string _targetTrack = "";
     private float _crossfadeT = 1f;
-    private float _crossfadeDuration = 0.9f;
+    private float _crossfadeDuration = 0.7f;
 
     private bool _duckSuperFreeze;
     private bool _duckKoSlowMo;
@@ -89,7 +90,7 @@ public partial class AudioManager : Node
             _sfxPool.Add(player);
         }
 
-        _assetsRoot = ResolveAssetsRoot();
+        _assetsRoot = GameClient.Session.AssetPathResolver.ResolveAssetsRoot();
         ReloadAssets(_assetsRoot);
     }
 
@@ -151,7 +152,7 @@ public partial class AudioManager : Node
             PlayBgm(_targetTrack, fadeSeconds: 0.5f, forceReload: true);
     }
 
-    public void PlayBgm(string trackName, float fadeSeconds = 0.9f, bool forceReload = false)
+    public void PlayBgm(string trackName, float fadeSeconds = 0.7f, bool forceReload = false)
     {
         if (string.IsNullOrEmpty(trackName)) return;
         if (!forceReload && trackName == _targetTrack && _activeDeck.Playing)
@@ -288,30 +289,35 @@ public partial class AudioManager : Node
             return cached;
 
         string? bgmDir = AudioStreamLoader.ResolveAudioSubdir(_assetsRoot, "BGM", "bgm");
-        var stream = AudioStreamLoader.LoadAudio(bgmDir ?? "", trackName, loop: true, resFallbackDir: "res://Assets/Audio/bgm")
-            ?? ProceduralAudioSynth.CreateBgmLoop(trackName);
+        var diskStream = AudioStreamLoader.LoadAudio(bgmDir ?? "", trackName, loop: true, resFallbackDir: "res://Assets/Audio/bgm");
+        var stream = diskStream ?? ProceduralAudioSynth.CreateBgmLoop(trackName);
+
+        if (forceReload || _loggedBgmTracks.Add(trackName))
+            GD.Print($"[AudioManager] BGM '{trackName}': {(diskStream is not null ? "LOADED (.ogg/.wav)" : "FALLBACK (synth)")}");
 
         if (stream is not null)
             _bgmClips[trackName] = stream;
         return stream;
     }
 
+    public static string ResolveBattleBgm(string stageId, bool isBossMode, int bossPhase)
+    {
+        if (isBossMode && bossPhase >= 2) return "bgm_boss_p2";
+        if (isBossMode || string.Equals(stageId, "sword_tomb_01", StringComparison.OrdinalIgnoreCase)) return "bgm_boss_p1";
+        if (string.Equals(stageId, "bamboo_grove_01", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(stageId, "thunder_peak_01", StringComparison.OrdinalIgnoreCase))
+            return "bgm_duel_fierce";
+        return "bgm_duel_calm";
+    }
+
     private float ComputeTargetDuckDb()
     {
         float target = 0f;
-        if (_duckKoSlowMo || _duckBossTimer > 0f) target = Mathf.Min(target, -10f);
-        if (_duckSuperFreeze) target = Mathf.Min(target, -9f);
-        if (_duckPause) target = Mathf.Min(target, -7f);
+        if (_duckKoSlowMo || _duckBossTimer > 0f || _duckSuperFreeze) target = Mathf.Min(target, -4.5f);
+        if (_duckPause) target = Mathf.Min(target, -6.0f);
         return target;
     }
 
     private static float GainToDb(float gain)
         => Mathf.LinearToDb(Mathf.Max(gain, 0.0001f));
-
-    private static string ResolveAssetsRoot()
-    {
-        string projRoot = ProjectSettings.GlobalizePath("res://");
-        string repoAssets = Path.GetFullPath(Path.Combine(projRoot, "..", "..", "Assets"));
-        return Directory.Exists(repoAssets) ? repoAssets : projRoot;
-    }
 }

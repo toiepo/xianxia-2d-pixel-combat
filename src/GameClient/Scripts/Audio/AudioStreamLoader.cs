@@ -12,6 +12,16 @@ public static class AudioStreamLoader
     {
         foreach (var ext in new[] { ".ogg", ".wav" })
         {
+            if (ext == ".ogg" && !string.IsNullOrEmpty(baseDir))
+            {
+                string absOgg = Path.Combine(baseDir, trackName + ext);
+                if (File.Exists(absOgg))
+                {
+                    var oggFromFile = LoadOggFile(absOgg, loop);
+                    if (oggFromFile is not null) return oggFromFile;
+                }
+            }
+
             byte[]? bytes = TryReadFileBytes(baseDir, trackName + ext, resFallbackDir);
             if (bytes is null || bytes.Length == 0) continue;
 
@@ -102,6 +112,18 @@ public static class AudioStreamLoader
                 wav.LoopEnd = totalSamples;
             }
             return wav;
+        }
+        catch { return null; }
+    }
+
+    private static AudioStream? LoadOggFile(string absPath, bool loop)
+    {
+        try
+        {
+            var ogg = AudioStreamOggVorbis.LoadFromFile(absPath);
+            if (ogg is not null)
+                ogg.Loop = loop;
+            return ogg;
         }
         catch { return null; }
     }
