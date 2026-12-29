@@ -2,6 +2,13 @@ using Godot;
 
 namespace GameClient.Audio;
 
+public enum AudioLoadSource
+{
+    None,
+    LoadedOgg,
+    LoadedWav
+}
+
 /// <summary>
 /// Loads real .wav and .ogg audio streams from disk (for F5 Hot-Reload) or res:// (for Android exports).
 /// Parses RIFF chunks properly and sets exact LoopBegin/LoopEnd sample indices for looping BGM WAVs.
@@ -9,7 +16,16 @@ namespace GameClient.Audio;
 public static class AudioStreamLoader
 {
     public static AudioStream? LoadAudio(string baseDir, string trackName, bool loop, string? resFallbackDir = null)
+        => LoadAudioWithSource(baseDir, trackName, loop, out _, resFallbackDir);
+
+    public static AudioStream? LoadAudioWithSource(
+        string baseDir,
+        string trackName,
+        bool loop,
+        out AudioLoadSource source,
+        string? resFallbackDir = null)
     {
+        source = AudioLoadSource.None;
         foreach (var ext in new[] { ".ogg", ".wav" })
         {
             if (ext == ".ogg" && !string.IsNullOrEmpty(baseDir))
@@ -18,7 +34,11 @@ public static class AudioStreamLoader
                 if (File.Exists(absOgg))
                 {
                     var oggFromFile = LoadOggFile(absOgg, loop);
-                    if (oggFromFile is not null) return oggFromFile;
+                    if (oggFromFile is not null)
+                    {
+                        source = AudioLoadSource.LoadedOgg;
+                        return oggFromFile;
+                    }
                 }
             }
 
@@ -29,7 +49,10 @@ public static class AudioStreamLoader
                 ? LoadOgg(bytes, loop)
                 : LoadPcmWav(bytes, loop);
             if (stream is not null)
+            {
+                source = ext == ".ogg" ? AudioLoadSource.LoadedOgg : AudioLoadSource.LoadedWav;
                 return stream;
+            }
         }
         return null;
     }

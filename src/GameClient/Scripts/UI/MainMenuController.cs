@@ -59,8 +59,7 @@ public partial class MainMenuController : Node2D
         cfg.ApplyAudioSettings();
         RenderingServer.SetDefaultClearColor(new Color(0.020f, 0.035f, 0.078f, 1.0f)); // #050914
         var audio = AudioManager.GetOrCreateFallback();
-        audio.ClearCombatDucking();
-        audio.SetPauseDuck(false);
+        audio.ResetAllDucking();
         audio.PlayBgm("bgm_menu");
 
         var reg = new StringIdRegistry();

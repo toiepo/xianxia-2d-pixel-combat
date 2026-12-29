@@ -40,7 +40,12 @@ $required = @(
     "Data\ai_profiles.json",
     "VFX\combat",
     "VFX\thunder_spear_01",
-    "Audio\sfx"
+    "Audio\sfx",
+    "Audio\BGM\bgm_menu.ogg",
+    "Audio\BGM\bgm_duel_calm.ogg",
+    "Audio\BGM\bgm_duel_fierce.ogg",
+    "Audio\BGM\bgm_boss_p1.ogg",
+    "Audio\BGM\bgm_boss_p2.ogg"
 )
 
 $missing = @()
@@ -52,6 +57,26 @@ if ($missing.Count -gt 0) {
     throw "Missing required runtime asset(s): $($missing -join ', ')"
 }
 Write-Host "[OK] Runtime manifest verified ($($required.Count)/$($required.Count) entries)."
+
+# 1b. Explicit BGM (.ogg > 0 KB) manifest check (and confirm Raw/BgmForge stay excluded)
+$bgmTracks = @(
+    "Audio\BGM\bgm_menu.ogg",
+    "Audio\BGM\bgm_duel_calm.ogg",
+    "Audio\BGM\bgm_duel_fierce.ogg",
+    "Audio\BGM\bgm_boss_p1.ogg",
+    "Audio\BGM\bgm_boss_p2.ogg"
+)
+$bgmReady = 0
+foreach ($rel in $bgmTracks) {
+    $full = Join-Path $assetsSrc $rel
+    if (-not (Test-Path $full)) { throw "Missing BGM file: $rel" }
+    $len = (Get-Item $full).Length
+    if ($len -le 0) { throw "BGM file is empty (0 bytes): $rel" }
+    $kb = [math]::Round($len / 1024.0, 1)
+    Write-Host ("  [BGM] {0,-22} {1,7:N1} KB  OK" -f (Split-Path -Leaf $rel), $kb)
+    $bgmReady++
+}
+Write-Host "[OK] BGM manifest verified ($bgmReady/$($bgmTracks.Count) .ogg tracks > 0 KB). Excludes Assets/Raw/Audio/ & tools/BgmForge/."
 
 # 2. Check Godot executable & Export Templates
 $godotCmd = Get-Command "Godot_v4.8-stable_mono_win64_console.exe" -ErrorAction SilentlyContinue

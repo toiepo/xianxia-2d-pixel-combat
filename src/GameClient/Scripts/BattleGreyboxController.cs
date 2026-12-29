@@ -88,8 +88,7 @@ public partial class BattleGreyboxController : Node2D
         BuildHudAndOverlays();
 
         _assetsRoot = ResolveAssetsRoot();
-        _audio.ClearCombatDucking();
-        _audio.SetPauseDuck(false);
+        _audio.ResetAllDucking();
         _audio.ReloadAssets(_assetsRoot);
         _fxManager.SetQuality(cfg.VfxHighQuality);
         _stage.SetVfxHighQuality(cfg.VfxHighQuality);
@@ -277,6 +276,7 @@ public partial class BattleGreyboxController : Node2D
                         _koSlowMoTimer = 0.40f;
                         _koFlash.Color = new Color(1.0f, 0.96f, 0.88f, 0.65f);
                         _camera.AddDirectionalShake(8.0f, 0.28f, Vector2.Zero);
+                        _audio.SetMatchEndDuck(true);
                     }
                 }
 
@@ -305,8 +305,11 @@ public partial class BattleGreyboxController : Node2D
         _p2Sprite.ApplySnapshot(in _sim.P2, _p2Manifest, dt, _sim.SuperFreezeFrames);
         bool isSuperFreeze = _sim.SuperFreezeFrames > 0;
         bool isHitstop = _sim.P1.HitstopFrames > 0 || _sim.P2.HitstopFrames > 0;
+        bool isMatchEndOrKo = _sim.Match.Phase == MatchPhase.KoSlowMo ||
+                              _sim.Match.Phase == MatchPhase.MatchEnd ||
+                              _matchEndOverlay.Visible;
         _audio.SetSuperFreezeDuck(isSuperFreeze);
-        _audio.SetKoSlowMoDuck(_sim.Match.Phase == MatchPhase.KoSlowMo);
+        _audio.SetMatchEndDuck(isMatchEndOrKo);
         _audio.SetPauseDuck(_pauseOverlay.Visible);
         _fxManager.SetMatchVisualContext(_sim.Match.BattleMode == BattleMode.PvEBoss, _sim.Match.BossPhase, GetP1CharId(), GetP2CharId());
         _fxManager.SyncProjectiles(ref _sim.Projectiles, _sim.ProjectileCatalog, dt,
@@ -439,10 +442,15 @@ public partial class BattleGreyboxController : Node2D
 
     private void ReturnToMenu(bool openModeSelect)
     {
-        _audio.ClearCombatDucking();
-        _audio.SetPauseDuck(false);
+        _audio.ResetAllDucking();
+        _audio.PlayBgm("bgm_menu");
         GameSessionConfig.GetOrCreateFallback().OpenModeSelectOnMenu = openModeSelect;
         GetTree().ChangeSceneToFile(MainMenuScenePath);
+    }
+
+    public override void _ExitTree()
+    {
+        _audio?.ResetAllDucking();
     }
 
     private void OnTrainingDummySelected(DummyMode dm, string aiProfile)
@@ -476,8 +484,7 @@ public partial class BattleGreyboxController : Node2D
         _p2Sprite.ResetEffects();
         _camera.ResetEffects();
         _cutscene.ResetState();
-        _audio.ClearCombatDucking();
-        _audio.SetPauseDuck(_pauseOverlay.Visible);
+        _audio.ResetAllDucking();
         SyncBgmForCurrentMatch();
     }
 

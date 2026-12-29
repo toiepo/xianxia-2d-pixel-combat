@@ -13,6 +13,14 @@ namespace GameClient.Audio;
 public partial class AudioManager : Node
 {
     public const int SfxPoolSize = 12;
+    public static readonly string[] KnownBgmTracks =
+    {
+        "bgm_menu",
+        "bgm_duel_calm",
+        "bgm_duel_fierce",
+        "bgm_boss_p1",
+        "bgm_boss_p2"
+    };
     private const ulong SfxCooldownMs = 35;
     private const float SilentDb = -80f;
 
@@ -20,6 +28,7 @@ public partial class AudioManager : Node
 
     private readonly Dictionary<string, AudioStream> _sfxClips = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AudioStream> _bgmClips = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AudioLoadSource> _bgmSources = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ulong> _sfxLastPlayedMs = new(StringComparer.Ordinal);
     private readonly HashSet<string> _loggedBgmTracks = new(StringComparer.Ordinal);
     private readonly List<AudioStreamPlayer> _sfxPool = new(SfxPoolSize);
@@ -38,6 +47,7 @@ public partial class AudioManager : Node
 
     private bool _duckSuperFreeze;
     private bool _duckKoSlowMo;
+    private bool _duckMatchEnd;
     private bool _duckPause;
     private float _duckBossTimer;
     private float _currentDuckDb;
@@ -94,6 +104,12 @@ public partial class AudioManager : Node
         ReloadAssets(_assetsRoot);
     }
 
+    public override void _ExitTree()
+    {
+        if (Instance == this)
+            ResetAllDucking();
+    }
+
     public override void _Process(double delta)
     {
         float dt = (float)delta;
@@ -130,6 +146,8 @@ public partial class AudioManager : Node
         _assetsRoot = assetsRoot;
         _sfxClips.Clear();
         _bgmClips.Clear();
+        _bgmSources.Clear();
+        _loggedBgmTracks.Clear();
 
         string? sfxDir = AudioStreamLoader.ResolveAudioSubdir(assetsRoot, "SFX", "sfx");
         if (!string.IsNullOrEmpty(sfxDir) && Directory.Exists(sfxDir))
@@ -147,6 +165,26 @@ public partial class AudioManager : Node
             }
         }
 
+        // Pre-scan all 5 known BGM tracks and print a concise startup status table.
+        var summaryLines = new List<string>(KnownBgmTracks.Length + 1)
+        {
+            "[AudioManager] BGM Library Status:"
+        };
+        foreach (string track in KnownBgmTracks)
+        {
+            var stream = GetOrLoadBgm(track, forceReload: true, suppressIndividualLog: true);
+            var src = _bgmSources.GetValueOrDefault(track, AudioLoadSource.None);
+            string label = src switch
+            {
+                AudioLoadSource.LoadedOgg => "LOADED (.ogg)",
+                AudioLoadSource.LoadedWav => "LOADED (.wav)",
+                _ => "FALLBACK (synth)"
+            };
+            double len = stream?.GetLength() ?? 0.0;
+            summaryLines.Add($"  - {track,-16} | {label,-16} | {len,5:F2}s");
+        }
+        GD.Print(string.Join('\n', summaryLines));
+
         // Smoothly reload active BGM track if playing so F5 Hot-Reload picks up newly dropped files.
         if (!string.IsNullOrEmpty(_targetTrack) && _activeDeck.Playing)
             PlayBgm(_targetTrack, fadeSeconds: 0.5f, forceReload: true);
@@ -156,7 +194,10 @@ public partial class AudioManager : Node
     {
         if (string.IsNullOrEmpty(trackName)) return;
         if (!forceReload && trackName == _targetTrack && _activeDeck.Playing)
+        {
+            ClearCombatDucking();
             return;
+        }
 
         var stream = GetOrLoadBgm(trackName, forceReload);
         if (stream is null) return;
@@ -177,6 +218,7 @@ public partial class AudioManager : Node
 
     public void SetSuperFreezeDuck(bool active) => _duckSuperFreeze = active;
     public void SetKoSlowMoDuck(bool active) => _duckKoSlowMo = active;
+    public void SetMatchEndDuck(bool active) => _duckMatchEnd = active;
     public void SetPauseDuck(bool active) => _duckPause = active;
     public void TriggerBossPhaseDuck(float durationSec = 0.7f) => _duckBossTimer = System.Math.Max(_duckBossTimer, durationSec);
 
@@ -184,7 +226,17 @@ public partial class AudioManager : Node
     {
         _duckSuperFreeze = false;
         _duckKoSlowMo = false;
+        _duckMatchEnd = false;
         _duckBossTimer = 0f;
+    }
+
+    public void ResetAllDucking()
+    {
+        ClearCombatDucking();
+        _duckPause = false;
+        _currentDuckDb = 0f;
+        if (_crossfadeT >= 1f && _activeDeck is not null && IsInstanceValid(_activeDeck) && _activeDeck.Playing)
+            _activeDeck.VolumeDb = 0f;
     }
 
     public void PlayUiMove() => PlaySfx("ui_move", randomizePitch: false);
@@ -283,17 +335,31 @@ public partial class AudioManager : Node
         return synth;
     }
 
-    private AudioStream? GetOrLoadBgm(string trackName, bool forceReload)
+    private AudioStream? GetOrLoadBgm(string trackName, bool forceReload, bool suppressIndividualLog = false)
     {
         if (!forceReload && _bgmClips.TryGetValue(trackName, out var cached))
             return cached;
 
         string? bgmDir = AudioStreamLoader.ResolveAudioSubdir(_assetsRoot, "BGM", "bgm");
-        var diskStream = AudioStreamLoader.LoadAudio(bgmDir ?? "", trackName, loop: true, resFallbackDir: "res://Assets/Audio/bgm");
+        var diskStream = AudioStreamLoader.LoadAudioWithSource(
+            bgmDir ?? "",
+            trackName,
+            loop: true,
+            out var source,
+            resFallbackDir: "res://Assets/Audio/bgm");
         var stream = diskStream ?? ProceduralAudioSynth.CreateBgmLoop(trackName);
+        _bgmSources[trackName] = source;
 
-        if (forceReload || _loggedBgmTracks.Add(trackName))
-            GD.Print($"[AudioManager] BGM '{trackName}': {(diskStream is not null ? "LOADED (.ogg/.wav)" : "FALLBACK (synth)")}");
+        if (!suppressIndividualLog && (forceReload || _loggedBgmTracks.Add(trackName)))
+        {
+            string label = source switch
+            {
+                AudioLoadSource.LoadedOgg => "LOADED (.ogg)",
+                AudioLoadSource.LoadedWav => "LOADED (.wav)",
+                _ => "FALLBACK (synth)"
+            };
+            GD.Print($"[AudioManager] BGM '{trackName}': {label} ({stream?.GetLength() ?? 0.0:F2}s)");
+        }
 
         if (stream is not null)
             _bgmClips[trackName] = stream;
@@ -313,7 +379,8 @@ public partial class AudioManager : Node
     private float ComputeTargetDuckDb()
     {
         float target = 0f;
-        if (_duckKoSlowMo || _duckBossTimer > 0f || _duckSuperFreeze) target = Mathf.Min(target, -4.5f);
+        if (_duckMatchEnd || _duckKoSlowMo) target = Mathf.Min(target, -4.0f);
+        if (_duckSuperFreeze || _duckBossTimer > 0f) target = Mathf.Min(target, -4.5f);
         if (_duckPause) target = Mathf.Min(target, -6.0f);
         return target;
     }

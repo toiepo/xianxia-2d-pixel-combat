@@ -21,6 +21,7 @@ Thumbs.db
 *.mp4
 _raw_backup/
 dist/
+Assets/Raw/Audio/BGM_Generated/
 
 # Environment / Secrets
 .env
