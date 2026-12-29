@@ -1,0 +1,32 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "GameClient", "GameClient.csproj", "{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "CoreSimulation", "..\CoreSimulation\CoreSimulation.csproj", "{2C2D3B89-F041-4A5B-A96C-5CA406AADAA7}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		ExportDebug|Any CPU = ExportDebug|Any CPU
+		ExportRelease|Any CPU = ExportRelease|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}.ExportDebug|Any CPU.ActiveCfg = ExportDebug|Any CPU
+		{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}.ExportRelease|Any CPU.ActiveCfg = ExportRelease|Any CPU
+		{9E7DD3C3-C61E-4A3E-A305-B26E639C0E72}.ExportRelease|Any CPU.Build.0 = ExportRelease|Any CPU
+		{2C2D3B89-F041-4A5B-A96C-5CA406AADAA7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C2D3B89-F041-4A5B-A96C-5CA406AADAA7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2C2D3B89-F041-4A5B-A96C-5CA406AADAA7}.ExportDebug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2C2D3B89-F041-4A3E-A305-B26E639C0E72}.ExportDebug|Any CPU.Build.0 = ExportDebug|Any CPU
+		{2C2D3B89-F041-4A5B-A96C-5CA406AADAA7}.ExportRelease|Any CPU.ActiveCfg = Release|Any CPU
+		{2C2D3B89-F041-4A5B-A96C-5CA406AADAA7}.ExportRelease|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+EndGlobal
