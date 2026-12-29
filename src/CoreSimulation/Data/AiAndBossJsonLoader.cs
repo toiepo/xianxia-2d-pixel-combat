@@ -21,11 +21,13 @@ public static class AiAndBossJsonLoader
     private sealed class AiProfilesDto
     {
         [JsonPropertyName("profiles")] public List<AiProfileDto> Profiles { get; set; } = new();
+        [JsonPropertyName("character_overrides")] public Dictionary<string, AiProfileDto>? CharacterOverrides { get; set; }
     }
 
     private sealed class AiProfileDto
     {
         [JsonPropertyName("profile_id")] public string ProfileId { get; set; } = "";
+        [JsonPropertyName("style")] public string Style { get; set; } = "default";
         [JsonPropertyName("reaction_delay_frames")] public int ReactionDelayFrames { get; set; } = 12;
         [JsonPropertyName("aggression")] public decimal Aggression { get; set; } = 0.5m;
         [JsonPropertyName("guard_rate")] public decimal GuardRate { get; set; } = 0.5m;
@@ -82,26 +84,47 @@ public static class AiAndBossJsonLoader
                 if (string.IsNullOrWhiteSpace(p.ProfileId))
                     throw new InvalidDataException($"ai_profiles.json profile[{i}] missing profile_id.");
 
-                profiles[i] = new AiProfileDef
-                {
-                    ProfileId = registry.Register(p.ProfileId),
-                    ProfileName = p.ProfileId,
-                    ReactionDelayFrames = System.Math.Max(0, p.ReactionDelayFrames),
-                    AggressionPermille = ToPermille(p.Aggression),
-                    GuardRatePermille = ToPermille(p.GuardRate),
-                    ParryRatePermille = ToPermille(p.ParryRate),
-                    AntiAirRatePermille = ToPermille(p.AntiAirRate),
-                    ComboConfirmRatePermille = ToPermille(p.ComboConfirmRate),
-                    SkillUsageRatePermille = ToPermille(p.SkillUsageRate),
-                    SpacingMin = FixedInt.FromDecimal(p.SpacingMin),
-                    SpacingMax = FixedInt.FromDecimal(p.SpacingMax)
-                };
+                profiles[i] = MapAiProfile(p, registry, p.ProfileId);
             }
 
-            return LoadResult<AiProfileCatalogData>.Ok(new AiProfileCatalogData(profiles));
+            Dictionary<string, AiProfileDef>? overrides = null;
+            if (dto.CharacterOverrides is not null && dto.CharacterOverrides.Count > 0)
+            {
+                overrides = new Dictionary<string, AiProfileDef>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (charId, ovDto) in dto.CharacterOverrides)
+                {
+                    string name = string.IsNullOrWhiteSpace(ovDto.ProfileId) ? charId : ovDto.ProfileId;
+                    overrides[charId] = MapAiProfile(ovDto, registry, name);
+                }
+            }
+
+            return LoadResult<AiProfileCatalogData>.Ok(new AiProfileCatalogData(profiles, overrides));
         }
         catch (Exception ex) { return LoadResult<AiProfileCatalogData>.Fail($"ai_profiles.json error: {ex.Message}"); }
     }
+
+    private static AiProfileDef MapAiProfile(AiProfileDto p, StringIdRegistry registry, string name) => new()
+    {
+        ProfileId = registry.Register(name),
+        ProfileName = name,
+        Style = ParseAiStyle(p.Style),
+        ReactionDelayFrames = System.Math.Max(0, p.ReactionDelayFrames),
+        AggressionPermille = ToPermille(p.Aggression),
+        GuardRatePermille = ToPermille(p.GuardRate),
+        ParryRatePermille = ToPermille(p.ParryRate),
+        AntiAirRatePermille = ToPermille(p.AntiAirRate),
+        ComboConfirmRatePermille = ToPermille(p.ComboConfirmRate),
+        SkillUsageRatePermille = ToPermille(p.SkillUsageRate),
+        SpacingMin = FixedInt.FromDecimal(p.SpacingMin),
+        SpacingMax = FixedInt.FromDecimal(p.SpacingMax)
+    };
+
+    private static AiStyle ParseAiStyle(string? style) => style?.ToLowerInvariant() switch
+    {
+        "spear_midrange" => AiStyle.SpearMidrange,
+        "lotus_zoner" => AiStyle.LotusZoner,
+        _ => AiStyle.Default
+    };
 
     public static LoadResult<BossConfigData> LoadBossConfigFromFile(string path, StringIdRegistry registry)
         => LoadFromFile(path, json => LoadBossConfigFromJson(json, registry));

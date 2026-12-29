@@ -110,6 +110,8 @@ public static class StateHasher
         HashUShort(ref h, f.CurrentMoveId);
         HashInt(ref h, f.MoveInstanceId);
         HashBool(ref h, f.SuperFreezeTriggered);
+        HashInt(ref h, f.ArmorHitsRemaining);
+        HashBool(ref h, f.RecoilApplied);
         HashByte(ref h, (byte)f.ContactFlags);
         HashBool(ref h, f.OverrideGravity);
         HashBool(ref h, f.IgnorePushbox);

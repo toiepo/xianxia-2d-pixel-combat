@@ -15,7 +15,12 @@ public enum VfxSheetId : byte
     ThunderPillar = 8,
     ThunderThrust = 9,
     ThunderDash = 10,
-    ThunderSpark = 11
+    ThunderSpark = 11,
+    LotusFanProj = 12,
+    LotusPetalProj = 13,
+    LotusSlash = 14,
+    LotusGust = 15,
+    LotusUlt = 16
 }
 
 public sealed class VfxSheetSpec
@@ -53,12 +58,14 @@ public sealed class VfxSpriteLibrary
     public static readonly Color ThunderVioletTint = new("#A86BFF");
     public static readonly Color ThunderCore = new("#F4ECFF");
     public static readonly Color ThunderMirrorP2Tint = new("#FF4F9A");
+    public static readonly Color LotusPinkTint = new("#FF78B4");
+    public static readonly Color LotusMirrorP2Tint = new("#A652D9");
     public static readonly Color ParryClashTint = new("#FFD85C");
     public static readonly Color GuardBreakTint = new("#FF6B2B");
     public static readonly Color WhiteCore = new(1f, 1f, 1f);
 
     public Shader? AdditiveShader { get; private set; }
-    private readonly VfxSheetSpec?[] _sheets = new VfxSheetSpec?[12];
+    private readonly VfxSheetSpec?[] _sheets = new VfxSheetSpec?[17];
 
     public VfxSheetSpec? GetSheet(VfxSheetId id) => _sheets[(int)id];
 
@@ -98,6 +105,19 @@ public sealed class VfxSpriteLibrary
         _sheets[(int)VfxSheetId.ThunderSpark] = LoadSheet(
             Path.Combine(thunderDir, "vfx_thunder_spark.png"), 5, 1, 5, 0.25f, 0.75f, 640, 128, new Vector2(64f, 64f))
             ?? _sheets[(int)VfxSheetId.HitSpark];
+
+        // Character #3: lotus_fan_01
+        string lotusDir = Path.Combine(assetsRoot, "VFX", "lotus_fan_01");
+        _sheets[(int)VfxSheetId.LotusFanProj] = LoadSheet(
+            Path.Combine(lotusDir, "proj_lotus_fan.png"), 4, 1, 4, 0f, 1f, 384, 96, new Vector2(44f, 44f));
+        _sheets[(int)VfxSheetId.LotusPetalProj] = LoadSheet(
+            Path.Combine(lotusDir, "proj_lotus_petal.png"), 4, 1, 4, 0f, 1f, 384, 96, new Vector2(36f, 36f));
+        _sheets[(int)VfxSheetId.LotusSlash] = LoadSheet(
+            Path.Combine(lotusDir, "vfx_lotus_slash.png"), 4, 1, 4, 0f, 1f, 512, 128, new Vector2(64f, 56f));
+        _sheets[(int)VfxSheetId.LotusGust] = LoadSheet(
+            Path.Combine(lotusDir, "vfx_lotus_gust.png"), 4, 1, 4, 0f, 1f, 512, 128, new Vector2(76f, 54f));
+        _sheets[(int)VfxSheetId.LotusUlt] = LoadSheet(
+            Path.Combine(lotusDir, "vfx_lotus_ult.png"), 4, 1, 4, 0f, 1f, 512, 192, new Vector2(128f, 192f));
     }
 
     public static void GetOwnerPalette(int ownerIndex, bool isBossMode, int bossPhase, out Color tint, out Color core)
@@ -123,6 +143,13 @@ public sealed class VfxSpriteLibrary
         {
             tint = (ownerIndex == 1 && isMirror) ? ThunderMirrorP2Tint : ThunderVioletTint;
             core = ThunderCore;
+            return;
+        }
+
+        if (string.Equals(charId, "lotus_fan_01", StringComparison.OrdinalIgnoreCase))
+        {
+            tint = (ownerIndex == 1 && isMirror) ? LotusMirrorP2Tint : LotusPinkTint;
+            core = WhiteCore;
             return;
         }
 

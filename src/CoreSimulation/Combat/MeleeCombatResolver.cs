@@ -147,8 +147,8 @@ public static class MeleeCombatResolver
         var p2Stats = p2DamageMultiplier.Raw > 0
             ? p2Base with { DamageMultiplier = p2Base.DamageMultiplier * p2DamageMultiplier }
             : p2Base;
-        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, p2S.DefaultHurtbox, p1Stats, p2Stats, moveset, mode, ref events, emitEvents, currentTick, default);
-        TryApplyHit(ref p2, ref p1, arena, p2S.Pushbox, statsData.DefaultHurtbox, p2Stats, p1Stats, p2M, mode, ref events, emitEvents, currentTick, p2QiGainMultiplier);
+        TryApplyHit(ref p1, ref p2, arena, statsData.Pushbox, p2S.DefaultHurtbox, p1Stats, p2Stats, moveset, p2M, mode, ref events, emitEvents, currentTick, default);
+        TryApplyHit(ref p2, ref p1, arena, p2S.Pushbox, statsData.DefaultHurtbox, p2Stats, p1Stats, p2M, moveset, mode, ref events, emitEvents, currentTick, p2QiGainMultiplier);
     }
 
     private static bool ActiveHitboxesOverlap(
@@ -193,6 +193,7 @@ public static class MeleeCombatResolver
         in CombatModeStats attackerStats,
         in CombatModeStats defenderStats,
         MovesetData moveset,
+        MovesetData defenderMoveset,
         CombatMode mode,
         ref SimulationEventBuffer events,
         bool emitEvents,
@@ -241,7 +242,11 @@ public static class MeleeCombatResolver
                 baseDamage, moveStats.QiGain, hitstun, blockstun, hitstop, chip, guardDmg,
                 ev.Knockback, ev.Launch, move.IsUnblockable, move.IsParryable,
                 ref events, emitEvents, currentTick,
-                hitSfxId: 0, applyCornerPushback: true, arena: arena, pushbox: pushboxDef, qiGainMultiplier: attackerQiGainMultiplier);
+                hitSfxId: 0, applyCornerPushback: true, arena: arena, pushbox: pushboxDef,
+                qiGainMultiplier: attackerQiGainMultiplier,
+                guardPushbackMult: move.GuardPushbackMult,
+                guardDamageMult: move.GuardDamageMult,
+                defenderMoveset: defenderMoveset);
 
             if (outcome == HitOutcome.Ignored)
                 continue;

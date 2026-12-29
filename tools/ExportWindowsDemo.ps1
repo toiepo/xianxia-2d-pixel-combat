@@ -31,6 +31,14 @@ $required = @(
     "Characters\thunder_spear_01\moveset.json",
     "Characters\thunder_spear_01\anim_manifest.json",
     "Characters\thunder_spear_01\visual_pack\thunder_spear_01.png",
+    "Characters\lotus_fan_01\stats.json",
+    "Characters\lotus_fan_01\moveset.json",
+    "Characters\lotus_fan_01\projectiles.json",
+    "Characters\lotus_fan_01\anim_manifest.json",
+    "Characters\lotus_fan_01\visual_config.json",
+    "Characters\lotus_fan_01\portrait.png",
+    "Characters\lotus_fan_01\icons",
+    "Characters\lotus_fan_01\visual_pack\lotus_fan_01.png",
     "Characters\boss_sword_demon_01\boss_config.json",
     "Stages\cloud_pavilion_01\arena.json",
     "Stages\bamboo_grove_01\arena.json",
@@ -40,6 +48,7 @@ $required = @(
     "Data\ai_profiles.json",
     "VFX\combat",
     "VFX\thunder_spear_01",
+    "VFX\lotus_fan_01",
     "Audio\sfx",
     "Audio\BGM\bgm_menu.ogg",
     "Audio\BGM\bgm_duel_calm.ogg",
@@ -114,7 +123,7 @@ New-Item -ItemType Directory -Force -Path $assetsDst | Out-Null
 
 Get-ChildItem -Path $assetsSrc -Recurse -File | ForEach-Object {
     $rel = $_.FullName.Substring($assetsSrc.Length + 1)
-    if ($rel -match '(^|\\)Raw(\\|$)' -or $rel -match '_backup' -or
+    if ($rel -match '(^|\\)(Raw|sample)(\\|$)' -or $rel -match '_backup' -or
         $_.Name -in @('atlas_preview.png','slice_preview.png','concept_ref.png','stage_composite_preview.png','.gdignore')) {
         return
     }

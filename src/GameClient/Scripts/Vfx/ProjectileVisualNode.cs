@@ -62,6 +62,7 @@ public partial class ProjectileVisualNode : Node2D
         sbyte facing,
         int ownerIndex,
         FixedVec2 worldPos,
+        FixedVec2 velocity,
         BoxDef hitbox,
         int ageFrames,
         int startupFrames,
@@ -114,6 +115,9 @@ public partial class ProjectileVisualNode : Node2D
 
         bool isThunderPillar = string.Equals(projectileName, "thunder_dragon_pillar", StringComparison.Ordinal);
         bool isThunderLance = string.Equals(projectileName, "thunder_lance_01", StringComparison.Ordinal);
+        bool isLotusUlt = string.Equals(projectileName, "lotus_tempest_pillar", StringComparison.Ordinal);
+        bool isLotusFan = string.Equals(projectileName, "lotus_fan_proj_01", StringComparison.Ordinal);
+        bool isLotusPetal = string.Equals(projectileName, "lotus_petal_01", StringComparison.Ordinal);
 
         if (behavior == ProjectileBehavior.StationaryAoe)
         {
@@ -129,6 +133,25 @@ public partial class ProjectileVisualNode : Node2D
                     ApplySprite(seal, frame, new Vector2(_localBox.GetCenter().X, -2f),
                         targetW, 44f, flipH: false, tint, core, hdrBoost * (0.95f + 0.2f * pulse), pulse,
                         preserveSourceColor: false, cutoffLow: 0.08f, cutoffHigh: 0.25f);
+                }
+                else DisableSprite();
+            }
+            else if (isLotusUlt)
+            {
+                var tornado = lib.GetSheet(VfxSheetId.LotusUlt);
+                if (tornado?.Texture is not null)
+                {
+                    int activeAge = System.Math.Max(0, ageFrames - startupFrames);
+                    int activeTotal = System.Math.Max(1, _activeDurationFrames);
+                    float prog = Mathf.Clamp((float)activeAge / activeTotal, 0f, 0.999f);
+                    int frame = System.Math.Min(tornado.TotalFrames - 1, (int)(prog * tornado.TotalFrames));
+                    float targetW = Mathf.Max(_localBox.Size.X * 1.4f, 112f);
+                    float targetH = 192f;
+                    float fade = prog > 0.78f ? Mathf.Clamp(1f - (prog - 0.78f) / 0.22f, 0f, 1f) : 1f;
+                    bool preserve = !WasReflected;
+                    ApplySprite(tornado, frame, new Vector2(_localBox.GetCenter().X, 4f - targetH * 0.5f),
+                        targetW, targetH, flipH: false, preserve ? Colors.White : tint, core, hdrBoost * 1.0f, fade,
+                        preserveSourceColor: preserve, cutoffLow: 0.08f, cutoffHigh: 0.24f);
                 }
                 else DisableSprite();
             }
@@ -159,6 +182,39 @@ public partial class ProjectileVisualNode : Node2D
                 else DisableSprite();
             }
         }
+        else if (isLotusFan || isLotusPetal)
+        {
+            var lotusSheet = lib.GetSheet(isLotusFan ? VfxSheetId.LotusFanProj : VfxSheetId.LotusPetalProj);
+            if (lotusSheet?.Texture is not null)
+            {
+                int frame = ((int)(_animTime * (isLotusFan ? 18f : 14f))) % lotusSheet.TotalFrames;
+                float size = isLotusFan ? 40f : 32f;
+                _useSprite = true;
+                _sprite.Material = null; // Alpha-backed painted sprite (keeps white/ivory crisp).
+                _sprite.Texture = lotusSheet.Texture;
+                _sprite.RegionEnabled = true;
+                _sprite.RegionRect = lotusSheet.GetFrameRect(frame);
+                _sprite.Position = _localBox.GetCenter();
+                _sprite.Modulate = WasReflected ? tint : Colors.White;
+                _sprite.Scale = new Vector2(size / lotusSheet.CellSize.X, size / lotusSheet.CellSize.Y);
+                if (isLotusPetal)
+                {
+                    // Rotate petal cluster to match exact flight vector (velocity.X, -velocity.Y in Godot Y-down).
+                    // Source sprite naturally points ~35 deg downward-right (+0.61 rad in Y-down screen space).
+                    float angle = Mathf.Atan2(-velocity.Y.ToFloat(), velocity.X.ToFloat());
+                    _sprite.FlipH = false;
+                    _sprite.Rotation = angle - 0.61f;
+                }
+                else
+                {
+                    _sprite.FlipH = LastFacing < 0;
+                    _sprite.Rotation = 0f;
+                }
+                _sprite.Visible = true;
+                QueueRedraw();
+            }
+            else DisableSprite();
+        }
         else
         {
             var wave = lib.GetSheet(isThunderLance ? VfxSheetId.ThunderLance : VfxSheetId.QiBurst);
@@ -186,7 +242,13 @@ public partial class ProjectileVisualNode : Node2D
         WasReflected = false;
         _useSprite = false;
         Visible = false;
-        if (_sprite is not null) _sprite.Visible = false;
+        if (_sprite is not null)
+        {
+            _sprite.Visible = false;
+            _sprite.Rotation = 0f;
+            _sprite.Modulate = Colors.White;
+            if (_material is not null) _sprite.Material = _material;
+        }
     }
 
     /// <summary>Climax pacing for 1x6 thunder pillar: F1-F2 (20%), F3-F4 (55%), F5-F6 (25%).</summary>
@@ -222,6 +284,9 @@ public partial class ProjectileVisualNode : Node2D
         }
 
         _useSprite = true;
+        _sprite.Material = _material;
+        _sprite.Modulate = Colors.White;
+        _sprite.Rotation = 0f;
         _sprite.Texture = spec.Texture;
         _sprite.RegionEnabled = true;
         _sprite.RegionRect = spec.GetFrameRect(frame);

@@ -55,7 +55,10 @@ public static class DamageAndReactionHelper
         bool applyCornerPushback = false,
         ArenaData? arena = null,
         BoxDef pushbox = default,
-        FixedInt qiGainMultiplier = default)
+        FixedInt qiGainMultiplier = default,
+        FixedInt guardPushbackMult = default,
+        FixedInt guardDamageMult = default,
+        MovesetData? defenderMoveset = null)
     {
         if (defender.IsInvulnerable)
             return HitOutcome.Ignored;
@@ -91,12 +94,17 @@ public static class DamageAndReactionHelper
         bool isGuarding = defender.State is FighterStateId.Guard or FighterStateId.Blockstun;
         if (isGuarding && !isUnblockable)
         {
+            var gPushMult = guardPushbackMult.Raw > 0 ? guardPushbackMult : FixedInt.One;
+            var gDmgMult = guardDamageMult.Raw > 0 ? guardDamageMult : FixedInt.One;
+            var effGuardDmg = FixedInt.FromInt(guardDamage) * gDmgMult;
+            var effKbX = knockback.X * gPushMult;
+
             defender.Hp = System.Math.Max(0, defender.Hp - chipDamage);
-            defender.GuardHp -= FixedInt.FromInt(guardDamage);
+            defender.GuardHp -= effGuardDmg;
             attacker.HitstopFrames = hitstopFrames;
             defender.HitstopFrames = hitstopFrames;
-            defender.Velocity = new FixedVec2(knockback.X * hitFacing, FixedInt.Zero);
-            TryApplyCornerPushback(ref attacker, in defender, hitFacing, knockback.X, applyCornerPushback, arena, in pushbox);
+            defender.Velocity = new FixedVec2(effKbX * hitFacing, FixedInt.Zero);
+            TryApplyCornerPushback(ref attacker, in defender, hitFacing, effKbX, applyCornerPushback, arena, in pushbox);
 
             bool broke = defender.GuardHp <= FixedInt.Zero;
             if (broke)
@@ -160,30 +168,43 @@ public static class DamageAndReactionHelper
         attacker.HitstopFrames = hitstopFrames;
         defender.HitstopFrames = hitstopFrames;
 
-        defender.CurrentMoveId = 0;
-        defender.ContactFlags = MoveContactFlags.None;
-        defender.OverrideGravity = false;
-        defender.StateFrame = 0;
-
-        var kbX = knockback.X * hitFacing;
-        bool shouldLaunch = launch || !defender.IsGrounded;
-
-        if (shouldLaunch)
+        // Super Armor: absorb hit reaction within [ArmorStartFrame, ArmorEndFrame] while ArmorHitsRemaining > 0.
+        bool absorbedByArmor = false;
+        if (defender.State == FighterStateId.Move && defender.ArmorHitsRemaining > 0 && defenderMoveset is not null &&
+            defenderMoveset.TryGetMove(defender.CurrentMoveId, out var dMove) && dMove is not null &&
+            defender.StateFrame >= dMove.ArmorStartFrame && defender.StateFrame <= dMove.ArmorEndFrame)
         {
-            defender.JuggleHits++;
-            // Juggle Decay: reduce hitstun on repeated air hits (floor 4 frames).
-            int decayedHitstun = System.Math.Max(4, hitstunFrames - (defender.JuggleHits - 1) * 2);
-            defender.State = FighterStateId.AirHitstun;
-            defender.HitstunFrames = decayedHitstun;
-            defender.IsGrounded = false;
-            defender.Velocity = new FixedVec2(kbX, knockback.Y);
+            defender.ArmorHitsRemaining--;
+            absorbedByArmor = true;
         }
-        else
+
+        if (!absorbedByArmor)
         {
-            defender.State = FighterStateId.Hitstun;
-            defender.HitstunFrames = hitstunFrames;
-            defender.Velocity = new FixedVec2(kbX, FixedInt.Zero);
-            TryApplyCornerPushback(ref attacker, in defender, hitFacing, knockback.X, applyCornerPushback, arena, in pushbox);
+            defender.CurrentMoveId = 0;
+            defender.ContactFlags = MoveContactFlags.None;
+            defender.OverrideGravity = false;
+            defender.StateFrame = 0;
+
+            var kbX = knockback.X * hitFacing;
+            bool shouldLaunch = launch || !defender.IsGrounded;
+
+            if (shouldLaunch)
+            {
+                defender.JuggleHits++;
+                // Juggle Decay: reduce hitstun on repeated air hits (floor 4 frames).
+                int decayedHitstun = System.Math.Max(4, hitstunFrames - (defender.JuggleHits - 1) * 2);
+                defender.State = FighterStateId.AirHitstun;
+                defender.HitstunFrames = decayedHitstun;
+                defender.IsGrounded = false;
+                defender.Velocity = new FixedVec2(kbX, knockback.Y);
+            }
+            else
+            {
+                defender.State = FighterStateId.Hitstun;
+                defender.HitstunFrames = hitstunFrames;
+                defender.Velocity = new FixedVec2(kbX, FixedInt.Zero);
+                TryApplyCornerPushback(ref attacker, in defender, hitFacing, knockback.X, applyCornerPushback, arena, in pushbox);
+            }
         }
 
         if (emitEvents)

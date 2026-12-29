@@ -194,6 +194,8 @@ public struct FighterState
     public ushort CurrentMoveId;
     public int MoveInstanceId;
     public bool SuperFreezeTriggered;
+    public int ArmorHitsRemaining;
+    public bool RecoilApplied;
     public MoveContactFlags ContactFlags;
     public bool OverrideGravity;
     public bool IgnorePushbox;

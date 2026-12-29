@@ -226,6 +226,15 @@ public static class JsonDataLoader
             ClashPriority = m.ClashPriority,
             IsUnblockable = m.IsUnblockable,
             IsParryable = m.IsParryable,
+            ProjectileDirX = FixedInt.FromDecimal(m.ProjectileDirX),
+            ProjectileDirY = FixedInt.FromDecimal(m.ProjectileDirY),
+            SelfRecoilX = FixedInt.FromDecimal(m.SelfRecoilX),
+            SelfRecoilY = FixedInt.FromDecimal(m.SelfRecoilY),
+            GuardPushbackMult = m.GuardPushbackMult > 0m ? FixedInt.FromDecimal(m.GuardPushbackMult) : FixedInt.One,
+            GuardDamageMult = m.GuardDamageMult > 0m ? FixedInt.FromDecimal(m.GuardDamageMult) : FixedInt.One,
+            ArmorHits = System.Math.Max(0, m.ArmorHits),
+            ArmorStartFrame = System.Math.Max(0, m.ArmorStartFrame),
+            ArmorEndFrame = System.Math.Max(0, m.ArmorEndFrame),
             CancelRules = new CancelRulesData
             {
                 OnHit = MapCancelRule(m.CancelRules.OnHit, reg),

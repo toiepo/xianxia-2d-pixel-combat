@@ -38,7 +38,40 @@ void fragment() {
     if (tex.a > 0.05) {
         if (enable_palette_swap) {
             vec3 hsv = rgb2hsv(col);
-            if (swap_mode == 1) {
+            if (swap_mode == 2) {
+                // Mode 2: lotus_fan_01 mirror swap — recolor lotus pink & jade ribbons to plum purple + obsidian/gold
+                // while strictly protecting skin tones, black hair/outlines, and ivory robe (#F4EFE6).
+                float dark_guard = smoothstep(0.18, 0.26, hsv.z);
+                float ivory_guard = 1.0 - (1.0 - smoothstep(0.08, 0.14, hsv.y)) * smoothstep(0.76, 0.86, hsv.z);
+
+                // Protect warm peach/tan skin tones (H ~0.04..0.13, moderate saturation, bright value).
+                float skin_h = smoothstep(0.03, 0.06, hsv.x) * (1.0 - smoothstep(0.11, 0.15, hsv.x));
+                float skin_mask = skin_h * smoothstep(0.14, 0.24, hsv.y) * smoothstep(0.45, 0.60, hsv.z);
+                float not_skin = 1.0 - skin_mask;
+
+                // Target 1: Lotus pink / magenta accents (H ~0.86..1.0 or 0.0..0.03, S >= 0.15).
+                float pink_h = smoothstep(0.84, 0.90, hsv.x) + (1.0 - smoothstep(0.02, 0.05, hsv.x));
+                float pink_mask = clamp(pink_h, 0.0, 1.0) * smoothstep(0.15, 0.23, hsv.y) * not_skin * dark_guard * ivory_guard;
+
+                // Target 2: Jade green / teal ribbons & sash (H ~0.34..0.54, S >= 0.14) -> obsidian/gold trim.
+                float jade_h = smoothstep(0.32, 0.37, hsv.x) * (1.0 - smoothstep(0.52, 0.57, hsv.x));
+                float jade_mask = jade_h * smoothstep(0.13, 0.21, hsv.y) * not_skin * dark_guard * ivory_guard;
+
+                if (pink_mask > 0.001) {
+                    vec3 plum = hsv2rgb(vec3(
+                        target_hue,
+                        clamp(hsv.y * target_sat_mult, 0.18, 0.90),
+                        clamp(hsv.z * target_val_mult, 0.14, 0.82)
+                    ));
+                    col = mix(col, plum, pink_mask * robe_swap_strength);
+                }
+                if (jade_mask > 0.001) {
+                    float is_trim = smoothstep(0.62, 0.78, hsv.z);
+                    vec3 gold = hsv2rgb(vec3(0.12, 0.72, clamp(hsv.z * 0.92, 0.35, 0.88)));
+                    vec3 obsidian = hsv2rgb(vec3(0.76, 0.20, clamp(hsv.z * 0.42, 0.12, 0.44)));
+                    col = mix(col, mix(obsidian, gold, is_trim * 0.65), jade_mask * robe_swap_strength);
+                }
+            } else if (swap_mode == 1) {
                 // Mode 1: thunder_spear_01 mirror swap — recolor white/silver robes & violet accents
                 // while strictly excluding warm skin tones and dark hair/outlines.
                 float skin_hue = (1.0 - smoothstep(0.11, 0.16, hsv.x)) + smoothstep(0.92, 0.97, hsv.x);

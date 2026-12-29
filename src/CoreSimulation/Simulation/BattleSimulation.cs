@@ -178,7 +178,7 @@ public sealed class BattleSimulation
 
         if (Match.Phase == MatchPhase.Fighting)
         {
-            if (P1AiEnabled && AiProfiles.TryGet(P1AiProfileId, out var p1Prof))
+            if (P1AiEnabled && AiProfiles.TryResolveForCharacter(P1AiProfileId, Stats.CharacterName, out var p1Prof))
             {
                 uint rng = RngState;
                 p1 = DeterministicAiController.GenerateInput(ref AiP1, in P1, in P2, in Projectiles,
@@ -190,7 +190,7 @@ public sealed class BattleSimulation
                 ushort activeProfId = Match.BattleMode == BattleMode.PvEBoss && BossConfig is not null
                     ? (Match.BossPhase >= 2 ? BossConfig.Phase2AiProfileId : BossConfig.Phase1AiProfileId)
                     : P2AiProfileId;
-                AiProfiles.TryGet(activeProfId, out var p2Prof);
+                AiProfiles.TryResolveForCharacter(activeProfId, Match.BattleMode == BattleMode.PvEBoss ? null : P2Stats.CharacterName, out var p2Prof);
                 var dm = Match.BattleMode == BattleMode.Training ? TrainingDummyMode : DummyMode.AiControlled;
                 uint rng = RngState;
                 p2 = DeterministicAiController.GenerateInput(ref AiP2, in P2, in P1, in Projectiles,

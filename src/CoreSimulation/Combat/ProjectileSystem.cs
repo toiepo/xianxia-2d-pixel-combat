@@ -22,7 +22,9 @@ public static class ProjectileSystem
         SpawnAnchor anchor,
         FixedInt offsetX,
         FixedInt offsetY,
-        FixedVec2 targetPosition = default)
+        FixedVec2 targetPosition = default,
+        FixedInt dirX = default,
+        FixedInt dirY = default)
     {
         if (!catalog.TryGet(projectileId, out var def) || def is null)
             return false;
@@ -46,6 +48,20 @@ public static class ProjectileSystem
             worldX = minX <= maxX ? FixedInt.Clamp(worldX, minX, maxX) : (arena.Bounds.LeftX + arena.Bounds.RightX) / 2;
         }
 
+        FixedVec2 velocity = new(def.Speed.X * caster.Facing, def.Speed.Y);
+        if (def.Behavior == ProjectileBehavior.Linear && (dirX != FixedInt.Zero || dirY != FixedInt.Zero))
+        {
+            // Pure integer sqrt for 100% cross-platform deterministic diagonal velocity scaling.
+            long sMag = IntSqrt((long)def.Speed.X.Raw * def.Speed.X.Raw + (long)def.Speed.Y.Raw * def.Speed.Y.Raw);
+            long dMag = IntSqrt((long)dirX.Raw * dirX.Raw + (long)dirY.Raw * dirY.Raw);
+            if (sMag > 0 && dMag > 0)
+            {
+                int vxRaw = (int)((dirX.Raw * sMag) / dMag) * caster.Facing;
+                int vyRaw = (int)((dirY.Raw * sMag) / dMag);
+                velocity = new FixedVec2(FixedInt.FromRaw(vxRaw), FixedInt.FromRaw(vyRaw));
+            }
+        }
+
         pool.Items[slot] = new ProjectileState
         {
             Active = true,
@@ -54,7 +70,7 @@ public static class ProjectileSystem
             OwnerIndex = caster.PlayerIndex,
             Facing = caster.Facing,
             Position = new FixedVec2(worldX, worldY),
-            Velocity = new FixedVec2(def.Speed.X * caster.Facing, def.Speed.Y),
+            Velocity = velocity,
             AgeFrames = 0,
             LifetimeRemaining = def.LifetimeFrames,
             PierceRemaining = def.PierceCount,
@@ -109,6 +125,11 @@ public static class ProjectileSystem
                     proj.Position.Y + proj.Velocity.Y.PerTick());
 
                 if (def.DestroyOnWall && (proj.Position.X < arena.Bounds.LeftX || proj.Position.X > arena.Bounds.RightX))
+                {
+                    proj.Active = false;
+                    continue;
+                }
+                if (proj.Velocity.Y < FixedInt.Zero && proj.Position.Y <= arena.Bounds.FloorY)
                 {
                     proj.Active = false;
                     continue;
@@ -178,7 +199,7 @@ public static class ProjectileSystem
                     {
                         proj.OwnerIndex = target.PlayerIndex;
                         proj.Facing = (sbyte)-proj.Facing;
-                        proj.Velocity = new FixedVec2(-proj.Velocity.X, proj.Velocity.Y);
+                        proj.Velocity = new FixedVec2(-proj.Velocity.X, -proj.Velocity.Y);
                         proj.LifetimeRemaining = def.LifetimeFrames;
                         proj.HasHitP1 = false;
                         proj.HasHitP2 = false;
@@ -268,5 +289,18 @@ public static class ProjectileSystem
         var ratio = FixedInt.One - (FixedInt.One - def.EdgeDamageMinRatio) * t;
         long scaled = ((long)baseDamage * ratio.Raw) / FixedInt.Scale;
         return System.Math.Max(1, (int)scaled);
+    }
+
+    private static long IntSqrt(long n)
+    {
+        if (n <= 0) return 0;
+        long x = n;
+        long y = (x + 1) >> 1;
+        while (y < x)
+        {
+            x = y;
+            y = (x + n / x) >> 1;
+        }
+        return x;
     }
 }

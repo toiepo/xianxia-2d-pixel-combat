@@ -40,11 +40,13 @@ public partial class CharacterSelectPanel : PanelContainer
     private Label _p1Name = null!;
     private Label _p1Tag = null!;
     private Label _p1Status = null!;
+    private ColorRect[] _p1StatFills = null!;
     private Label _p2Header = null!;
     private TextureRect _p2Portrait = null!;
     private Label _p2Name = null!;
     private Label _p2Tag = null!;
     private Label _p2Status = null!;
+    private ColorRect[] _p2StatFills = null!;
     private PanelContainer _stageThumbFrame = null!;
     private TextureRect _stageThumb = null!;
     private Label _stageRandomMark = null!;
@@ -58,10 +60,10 @@ public partial class CharacterSelectPanel : PanelContainer
     {
         _rng.Randomize();
         AddThemeStyleboxOverride("panel", MakeFrameBox(new Color(0.05f, 0.08f, 0.12f, 0.92f), new Color(0.72f, 0.60f, 0.30f, 0.90f)));
-        CustomMinimumSize = new Vector2(360, 0);
+        CustomMinimumSize = new Vector2(410, 0);
 
         var root = new VBoxContainer();
-        root.AddThemeConstantOverride("separation", 6);
+        root.AddThemeConstantOverride("separation", 5);
         AddChild(root);
 
         _modeTitle = new Label { Text = "CHARACTER SELECT", HorizontalAlignment = HorizontalAlignment.Center };
@@ -74,22 +76,18 @@ public partial class CharacterSelectPanel : PanelContainer
         root.AddChild(body);
 
         // Left: P1 preview
-        (_, _p1Portrait, _p1Name, _p1Tag, _p1Status) = BuildPreviewSide(body, "PLAYER 1", new Color(0.32f, 0.86f, 0.92f));
+        (_, _p1Portrait, _p1Name, _p1Tag, _p1Status, _p1StatFills) = BuildPreviewSide(body, "PLAYER 1", new Color(0.32f, 0.86f, 0.92f));
 
-        // Center: Avatar grid
-        var gridWrap = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        gridWrap.AddThemeConstantOverride("separation", 4);
-        body.AddChild(gridWrap);
-
-        var grid = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
-        grid.AddThemeConstantOverride("separation", 6);
-        gridWrap.AddChild(grid);
+        // Center: 2x2 Portrait Grid (cohesive 4-fighter layout fitting 480x270)
+        var grid = new GridContainer { Columns = 2 };
+        grid.AddThemeConstantOverride("h_separation", 5);
+        grid.AddThemeConstantOverride("v_separation", 5);
+        body.AddChild(grid);
 
         for (int i = 0; i < CharacterRoster.Playable.Length; i++)
         {
             int capturedIdx = i;
-            var entry = CharacterRoster.Playable[i];
-            var frame = new PanelContainer { CustomMinimumSize = new Vector2(56, 62), MouseFilter = MouseFilterEnum.Stop };
+            var frame = new PanelContainer { CustomMinimumSize = new Vector2(54, 52), MouseFilter = MouseFilterEnum.Stop };
             frame.AddThemeStyleboxOverride("panel", MakeFrameBox(new Color(0.08f, 0.12f, 0.18f, 0.92f), new Color(0.36f, 0.46f, 0.56f, 0.85f)));
             frame.GuiInput += ev => OnCardGuiInput(capturedIdx, ev);
 
@@ -99,7 +97,7 @@ public partial class CharacterSelectPanel : PanelContainer
 
             var texRect = new TextureRect
             {
-                CustomMinimumSize = new Vector2(44, 44),
+                CustomMinimumSize = new Vector2(36, 36),
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 TextureFilter = TextureFilterEnum.Nearest,
@@ -109,7 +107,7 @@ public partial class CharacterSelectPanel : PanelContainer
             cv.AddChild(texRect);
 
             var badge = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center, MouseFilter = MouseFilterEnum.Ignore };
-            badge.AddThemeFontSizeOverride("font_size", 7);
+            badge.AddThemeFontSizeOverride("font_size", 6);
             cv.AddChild(badge);
 
             grid.AddChild(frame);
@@ -119,7 +117,7 @@ public partial class CharacterSelectPanel : PanelContainer
         }
 
         // Right: P2 / CPU / Boss preview
-        (_p2Header, _p2Portrait, _p2Name, _p2Tag, _p2Status) = BuildPreviewSide(body, "PLAYER 2", new Color(0.90f, 0.42f, 0.42f));
+        (_p2Header, _p2Portrait, _p2Name, _p2Tag, _p2Status, _p2StatFills) = BuildPreviewSide(body, "PLAYER 2", new Color(0.90f, 0.42f, 0.42f));
 
         BuildStageSelector(root);
 
@@ -145,7 +143,7 @@ public partial class CharacterSelectPanel : PanelContainer
         _assetsRoot = assetsRoot;
         _avatars.Clear();
         foreach (var entry in CharacterRoster.Playable)
-            _avatars[entry.Id] = CharacterRoster.LoadAvatar(assetsRoot, entry.AvatarRelPath);
+            _avatars[entry.Id] = CharacterRoster.LoadPortraitOrIdleCrop(assetsRoot, entry);
         _avatars[CharacterRoster.Boss.Id] = CharacterRoster.LoadAvatar(assetsRoot, CharacterRoster.Boss.AvatarRelPath);
 
         for (int i = 0; i < CharacterRoster.Playable.Length && i < _cardPortraits.Count; i++)
@@ -353,6 +351,7 @@ public partial class CharacterSelectPanel : PanelContainer
         _p1Tag.Text = p1.ShortTag;
         _p1Status.Text = _p1Locked ? "✓ READY" : "Selecting...";
         _p1Status.AddThemeColorOverride("font_color", _p1Locked ? new Color(0.35f, 0.90f, 0.52f) : new Color(0.75f, 0.85f, 0.90f));
+        UpdateStatBars(_p1StatFills, p1.Pwr, p1.Spd, p1.Rng, p1.AccentColor);
 
         if (_mode == BattleMode.PvEBoss)
         {
@@ -363,6 +362,7 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Tag.Text = boss.ShortTag;
             _p2Status.Text = "LOCKED";
             _p2Status.AddThemeColorOverride("font_color", boss.AccentColor);
+            UpdateStatBars(_p2StatFills, boss.Pwr, boss.Spd, boss.Rng, boss.AccentColor);
         }
         else if (!IsTwoPlayerPick && _p2Idx < 0)
         {
@@ -372,6 +372,7 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Tag.Text = _mode == BattleMode.Training ? "Training Dummy" : "CPU Opponent";
             _p2Status.Text = "Random on start";
             _p2Status.AddThemeColorOverride("font_color", new Color(0.75f, 0.80f, 0.86f));
+            UpdateStatBars(_p2StatFills, 0, 0, 0, new Color(0.5f, 0.55f, 0.62f));
         }
         else if (!IsTwoPlayerPick)
         {
@@ -382,6 +383,7 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Tag.Text = _mode == BattleMode.Training ? "Selected Dummy" : "Selected CPU";
             _p2Status.Text = "Random on start";
             _p2Status.AddThemeColorOverride("font_color", new Color(0.75f, 0.85f, 0.90f));
+            UpdateStatBars(_p2StatFills, p2.Pwr, p2.Spd, p2.Rng, p2.AccentColor);
         }
         else
         {
@@ -392,6 +394,7 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Tag.Text = p2.ShortTag;
             _p2Status.Text = _p2Locked ? "✓ READY" : "Selecting...";
             _p2Status.AddThemeColorOverride("font_color", _p2Locked ? new Color(0.35f, 0.90f, 0.52f) : new Color(0.88f, 0.65f, 0.62f));
+            UpdateStatBars(_p2StatFills, p2.Pwr, p2.Spd, p2.Rng, new Color(0.92f, 0.48f, 0.46f));
         }
 
         for (int i = 0; i < _cardFrames.Count; i++)
@@ -511,9 +514,20 @@ public partial class CharacterSelectPanel : PanelContainer
         _stageLayout.Text = st.LayoutTag;
     }
 
-    private static (Label Header, TextureRect Portrait, Label Name, Label Tag, Label Status) BuildPreviewSide(HBoxContainer parent, string header, Color accent)
+    private static void UpdateStatBars(ColorRect[] fills, int pwr, int spd, int rng, Color col)
     {
-        var box = new VBoxContainer { CustomMinimumSize = new Vector2(102, 0), Alignment = BoxContainer.AlignmentMode.Center };
+        int[] vals = { pwr, spd, rng };
+        for (int i = 0; i < 3; i++)
+        {
+            float ratio = Mathf.Clamp(vals[i] / 5f, 0f, 1f);
+            fills[i].Size = new Vector2(48f * ratio, 4f);
+            fills[i].Color = col;
+        }
+    }
+
+    private static (Label Header, TextureRect Portrait, Label Name, Label Tag, Label Status, ColorRect[] StatFills) BuildPreviewSide(HBoxContainer parent, string header, Color accent)
+    {
+        var box = new VBoxContainer { CustomMinimumSize = new Vector2(106, 0), Alignment = BoxContainer.AlignmentMode.Center };
         box.AddThemeConstantOverride("separation", 2);
         parent.AddChild(box);
 
@@ -524,7 +538,7 @@ public partial class CharacterSelectPanel : PanelContainer
 
         var portrait = new TextureRect
         {
-            CustomMinimumSize = new Vector2(48, 48),
+            CustomMinimumSize = new Vector2(46, 46),
             ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
             StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
             TextureFilter = TextureFilterEnum.Nearest
@@ -542,11 +556,31 @@ public partial class CharacterSelectPanel : PanelContainer
         tag.AddThemeColorOverride("font_color", new Color(0.72f, 0.78f, 0.84f));
         box.AddChild(tag);
 
+        var fills = new ColorRect[3];
+        string[] labels = { "PWR", "SPD", "RNG" };
+        for (int i = 0; i < 3; i++)
+        {
+            var statRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            statRow.AddThemeConstantOverride("separation", 4);
+            var lbl = new Label { Text = labels[i], CustomMinimumSize = new Vector2(18, 0) };
+            lbl.AddThemeFontSizeOverride("font_size", 6);
+            lbl.AddThemeColorOverride("font_color", new Color(0.66f, 0.74f, 0.82f));
+            statRow.AddChild(lbl);
+
+            var track = new Control { CustomMinimumSize = new Vector2(48, 4) };
+            track.AddChild(new ColorRect { Size = new Vector2(48, 4), Color = new Color(0.10f, 0.14f, 0.22f, 0.95f) });
+            var fill = new ColorRect { Size = new Vector2(24, 4), Color = accent };
+            track.AddChild(fill);
+            fills[i] = fill;
+            statRow.AddChild(track);
+            box.AddChild(statRow);
+        }
+
         var status = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
         status.AddThemeFontSizeOverride("font_size", 7);
         box.AddChild(status);
 
-        return (hdr, portrait, name, tag, status);
+        return (hdr, portrait, name, tag, status, fills);
     }
 
     private static int FindIndex(string id)

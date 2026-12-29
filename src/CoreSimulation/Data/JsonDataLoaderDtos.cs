@@ -111,6 +111,15 @@ internal sealed class MoveDto
     [JsonPropertyName("clash_priority")] public int ClashPriority { get; set; }
     [JsonPropertyName("is_unblockable")] public bool IsUnblockable { get; set; }
     [JsonPropertyName("is_parryable")] public bool IsParryable { get; set; }
+    [JsonPropertyName("projectile_dir_x")] public decimal ProjectileDirX { get; set; }
+    [JsonPropertyName("projectile_dir_y")] public decimal ProjectileDirY { get; set; }
+    [JsonPropertyName("self_recoil_x")] public decimal SelfRecoilX { get; set; }
+    [JsonPropertyName("self_recoil_y")] public decimal SelfRecoilY { get; set; }
+    [JsonPropertyName("guard_pushback_mult")] public decimal GuardPushbackMult { get; set; } = 1m;
+    [JsonPropertyName("guard_damage_mult")] public decimal GuardDamageMult { get; set; } = 1m;
+    [JsonPropertyName("armor_hits")] public int ArmorHits { get; set; }
+    [JsonPropertyName("armor_start_frame")] public int ArmorStartFrame { get; set; }
+    [JsonPropertyName("armor_end_frame")] public int ArmorEndFrame { get; set; }
     [JsonPropertyName("cancel_rules")] public CancelRulesDto CancelRules { get; set; } = new();
     [JsonPropertyName("pve")] public MoveCombatStatsDto Pve { get; set; } = new();
     [JsonPropertyName("pvp")] public MoveCombatStatsDto Pvp { get; set; } = new();

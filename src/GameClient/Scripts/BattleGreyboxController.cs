@@ -653,6 +653,8 @@ public partial class BattleGreyboxController : Node2D
             _p2Sprite.ConfigureVisuals(_p2Sheet, _p2Manifest, isP2: isMirror);
         _p2Sprite.SetPaletteSwapMode(p2RealThunder ? 1 : 0);
 
+        if (isMirror && _p2Sprite.ApplyVisualConfigMirror(GetCharDir(p2Id)))
+            return;
         if (isMirror && p2Entry.MirrorP2Palette.HasValue)
             _p2Sprite.ApplyPaletteOverride(p2Entry.MirrorP2Palette.Value);
         else if (isMirror)

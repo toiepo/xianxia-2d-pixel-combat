@@ -59,6 +59,40 @@ public partial class CharacterSpriteView : Node2D
     public void SetRimColor(Color color)
         => _material.SetShaderParameter("rim_color", color);
 
+    /// <summary>Reads optional visual_config.json mirror_match_swap block for data-driven P2 recoloring.</summary>
+    public bool ApplyVisualConfigMirror(string charDir)
+    {
+        string path = Path.Combine(charDir, "visual_config.json");
+        if (!File.Exists(path)) return false;
+        try
+        {
+            using var doc = System.Text.Json.JsonDocument.Parse(File.ReadAllText(path));
+            if (!doc.RootElement.TryGetProperty("mirror_match_swap", out var swap))
+                return false;
+
+            int mode = swap.TryGetProperty("swap_mode", out var m) ? m.GetInt32() : 0;
+            float hue = swap.TryGetProperty("target_hue", out var h) ? h.GetSingle() : 0.80f;
+            float satMult = swap.TryGetProperty("target_sat_mult", out var s) ? s.GetSingle() : 1.08f;
+            float valMult = swap.TryGetProperty("target_val_mult", out var v) ? v.GetSingle() : 0.80f;
+            float strength = swap.TryGetProperty("robe_swap_strength", out var r) ? r.GetSingle() : 0.92f;
+            float rimStr = swap.TryGetProperty("rim_strength", out var rs) ? rs.GetSingle() : 0.50f;
+            Color rimCol = new(0.8f, 0.5f, 0.95f);
+            if (swap.TryGetProperty("rim_color", out var rc) && rc.ValueKind == System.Text.Json.JsonValueKind.Array && rc.GetArrayLength() >= 3)
+                rimCol = new Color(rc[0].GetSingle(), rc[1].GetSingle(), rc[2].GetSingle());
+
+            _material.SetShaderParameter("enable_palette_swap", true);
+            _material.SetShaderParameter("swap_mode", mode);
+            _material.SetShaderParameter("target_hue", hue);
+            _material.SetShaderParameter("target_sat_mult", satMult);
+            _material.SetShaderParameter("target_val_mult", valMult);
+            _material.SetShaderParameter("robe_swap_strength", strength);
+            _material.SetShaderParameter("rim_color", rimCol);
+            _material.SetShaderParameter("rim_strength", rimStr);
+            return true;
+        }
+        catch { return false; }
+    }
+
     public void ApplyPaletteOverride(CoreSimulation.Data.Models.PaletteTintData palette)
     {
         var c = new Color(palette.R / 255f, palette.G / 255f, palette.B / 255f);

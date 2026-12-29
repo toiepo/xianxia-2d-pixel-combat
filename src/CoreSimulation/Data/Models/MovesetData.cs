@@ -115,6 +115,15 @@ public sealed class MoveData
     public int ClashPriority { get; init; }
     public bool IsUnblockable { get; init; }
     public bool IsParryable { get; init; }
+    public FixedInt ProjectileDirX { get; init; }
+    public FixedInt ProjectileDirY { get; init; }
+    public FixedInt SelfRecoilX { get; init; }
+    public FixedInt SelfRecoilY { get; init; }
+    public FixedInt GuardPushbackMult { get; init; } = FixedInt.One;
+    public FixedInt GuardDamageMult { get; init; } = FixedInt.One;
+    public int ArmorHits { get; init; }
+    public int ArmorStartFrame { get; init; }
+    public int ArmorEndFrame { get; init; }
     public required CancelRulesData CancelRules { get; init; }
     public required MoveCombatStats Pve { get; init; }
     public required MoveCombatStats Pvp { get; init; }

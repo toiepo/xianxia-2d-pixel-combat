@@ -132,6 +132,7 @@ public partial class CutsceneManager : Node
             _bannerLabel.Text = ultCasterCharId switch
             {
                 "thunder_spear_01" => "THUNDER DRAGON SPEAR!",
+                "lotus_fan_01" => "PETAL TEMPEST!",
                 "boss_sword_demon_01" => "BLOODBLADE CATACLYSM!",
                 _ => "MYRIAD SWORDS!"
             };

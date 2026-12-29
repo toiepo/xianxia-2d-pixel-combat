@@ -339,6 +339,8 @@ public static class CombatHFSM
         fighter.CurrentMoveId = move.MoveId;
         fighter.MoveInstanceId = nextMoveInstanceId++;
         fighter.SuperFreezeTriggered = false;
+        fighter.ArmorHitsRemaining = move.ArmorHits;
+        fighter.RecoilApplied = false;
         fighter.ContactFlags = MoveContactFlags.None;
         fighter.Velocity = new FixedVec2(FixedInt.Zero, fighter.IsGrounded ? FixedInt.Zero : fighter.Velocity.Y);
     }
@@ -357,8 +359,21 @@ public static class CombatHFSM
         out int triggeredSuperFreeze)
     {
         triggeredSuperFreeze = 0;
+        bool hasRecoil = move.SelfRecoilX != FixedInt.Zero || move.SelfRecoilY != FixedInt.Zero;
         foreach (var ev in move.TimelineEvents)
         {
+            if (hasRecoil && !fighter.RecoilApplied &&
+                ((ev.Type == TimelineEventType.Hitbox && fighter.StateFrame == ev.StartFrame) ||
+                 (ev.Type == TimelineEventType.SpawnProjectile && fighter.StateFrame == ev.Frame)))
+            {
+                fighter.RecoilApplied = true;
+                fighter.Velocity = new FixedVec2(
+                    move.SelfRecoilX * -fighter.Facing,
+                    fighter.Velocity.Y + move.SelfRecoilY);
+                if (move.SelfRecoilY > FixedInt.Zero)
+                    fighter.IsGrounded = false;
+            }
+
             switch (ev.Type)
             {
                 case TimelineEventType.Flag when fighter.StateFrame >= ev.StartFrame && fighter.StateFrame <= ev.EndFrame:
@@ -373,7 +388,8 @@ public static class CombatHFSM
 
                 case TimelineEventType.SpawnProjectile when fighter.StateFrame == ev.Frame:
                     ProjectileSystem.Spawn(ref projectiles, ref nextProjectileInstanceId, in fighter, in arena,
-                        projectilesCatalog, ev.AssetId, ev.SpawnAnchor, ev.OffsetX, ev.OffsetY, opponentPosition);
+                        projectilesCatalog, ev.AssetId, ev.SpawnAnchor, ev.OffsetX, ev.OffsetY, opponentPosition,
+                        move.ProjectileDirX, move.ProjectileDirY);
                     break;
 
                 case TimelineEventType.Vfx when fighter.StateFrame == ev.Frame && emitEvents:

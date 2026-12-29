@@ -21,6 +21,18 @@ $ErrorActionPreference = "Stop"
 
 Add-Type -AssemblyName System.Drawing
 
+# Delegate dual-row combined-sheet characters (e.g. lotus_fan_01) to PackDualRowAtlas.ps1
+# so sword_cultivator_01 & thunder_spear_01 remain 100% untouched.
+$_repoRootCheck = Split-Path -Parent $PSScriptRoot
+$_cfgCheck = Join-Path $_repoRootCheck "Assets\Raw\Characters\$CharacterId\pack_config.json"
+if (Test-Path $_cfgCheck) {
+    $_cfgObj = Get-Content -Raw -Path $_cfgCheck | ConvertFrom-Json
+    if ($_cfgObj.PSObject.Properties['dual_row_sheets']) {
+        & (Join-Path $PSScriptRoot "PackDualRowAtlas.ps1") -CharacterId $CharacterId -ConfigPath $_cfgCheck -VerifyOnly:$VerifyOnly -SkipPreview:$SkipPreview
+        exit 0
+    }
+}
+
 if (-not ([System.Management.Automation.PSTypeName]'AtlasBgCleanerV3').Type) {
     Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System;

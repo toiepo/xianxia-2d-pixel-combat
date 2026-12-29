@@ -60,5 +60,21 @@
       "spacing_min": 1.4,
       "spacing_max": 3.4
     }
-  ]
+  ],
+  "character_overrides": {
+    "thunder_spear_01": {
+      "profile_id": "thunder_spear_style",
+      "style": "spear_midrange",
+      "skill_usage_rate": 0.55,
+      "spacing_min": 2.4,
+      "spacing_max": 4.4
+    },
+    "lotus_fan_01": {
+      "profile_id": "lotus_fan_style",
+      "style": "lotus_zoner",
+      "skill_usage_rate": 0.72,
+      "spacing_min": 4.2,
+      "spacing_max": 7.5
+    }
+  }
 }

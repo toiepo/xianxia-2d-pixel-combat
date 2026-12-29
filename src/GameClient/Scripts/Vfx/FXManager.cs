@@ -190,7 +190,7 @@ public partial class FXManager : Node2D
             bool isTelegraph = p.AgeFrames < def.StartupFrames;
             string ownerChar = p.OwnerIndex == 0 ? _p1CharId : _p2CharId;
             view.SyncState(p.InstanceId, def.ProjectileName, def.Behavior, isTelegraph, p.Facing, p.OwnerIndex,
-                p.Position, def.Hitbox, p.AgeFrames, def.StartupFrames, p.LifetimeRemaining,
+                p.Position, p.Velocity, def.Hitbox, p.AgeFrames, def.StartupFrames, p.LifetimeRemaining,
                 _vfxLib, ownerChar, _isBossMode, _bossPhase, IsMirror, _highQuality, frozen, delta);
 
             // Spawn secondary ground lightning impact burst on thunder_dragon_pillar detonation (F3 HIGH only).
@@ -317,6 +317,20 @@ public partial class FXManager : Node2D
                 SpawnSheetOrFallback(VfxKind.DashStreak, VfxSheetId.ThunderDash, 0, 3, pos, facing, 0.22f,
                     preserve ? Colors.White : actorTint, actorCore, hdrBoost, scaleMul: 1.08f, rotRad: 0f,
                     fallbackColor: actorTint, preserveSourceColor: preserve);
+                break;
+            case "lotus_slash_01":
+            case "lotus_slash_02":
+                bool preserveLotus = !(actorChar == _p2CharId && IsMirror);
+                SpawnSheetOrFallback(VfxKind.SlashHorizontal, VfxSheetId.LotusSlash, 0, 3, pos, facing, 0.20f,
+                    preserveLotus ? Colors.White : actorTint, actorCore, hdrBoost * 0.90f,
+                    scaleMul: vfxName == "lotus_slash_02" ? 1.12f : 0.95f, rotRad: 0f,
+                    fallbackColor: actorTint, preserveSourceColor: preserveLotus);
+                break;
+            case "lotus_gust_01":
+                bool preserveGust = !(actorChar == _p2CharId && IsMirror);
+                SpawnSheetOrFallback(VfxKind.QiBurst, VfxSheetId.LotusGust, 0, 3, pos, facing, 0.26f,
+                    preserveGust ? Colors.White : actorTint, actorCore, hdrBoost * 0.92f,
+                    scaleMul: 1.08f, rotRad: 0f, fallbackColor: actorTint, preserveSourceColor: preserveGust);
                 break;
             case "slash_arc_01":
                 _vfxPool.Acquire().Play(VfxKind.SlashHorizontal, pos, facing, 0.15f, actorTint * hdrBoost * 0.85f);

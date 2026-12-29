@@ -1,0 +1,13 @@
+{
+  "character_id": "lotus_fan_01",
+  "mirror_match_swap": {
+    "swap_mode": 2,
+    "target_hue": 0.80,
+    "target_sat_mult": 1.15,
+    "target_val_mult": 0.72,
+    "robe_swap_strength": 0.92,
+    "rim_color": [0.78, 0.45, 0.95],
+    "rim_strength": 0.55,
+    "notes": "Swaps lotus pink & jade green ribbons to plum purple & obsidian/gold while protecting skin, black hair, and ivory robe (#F4EFE6)."
+  }
+}

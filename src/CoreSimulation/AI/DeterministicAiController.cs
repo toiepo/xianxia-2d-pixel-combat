@@ -217,10 +217,17 @@ public static class DeterministicAiController
             ai.DesiredHeldButtons = InputButtons.Ultimate;
             ai.ActionHoldFrames = 2;
         }
-        // Close-range melee offense.
+        // Close-range melee offense (Lotus Fan favors Gale Retreat skill_2 pushback).
         else if (absX <= MeleeRange)
         {
-            if (Roll(ref rngState, profile.AggressionPermille))
+            if (profile.Style == AiStyle.LotusZoner && self.Qi >= 25 && Roll(ref rngState, profile.SkillUsageRatePermille))
+            {
+                ai.DesiredMoveX = toward;
+                ai.DesiredMoveY = 0;
+                ai.DesiredHeldButtons = InputButtons.Skill2;
+                ai.ActionHoldFrames = 2;
+            }
+            else if (Roll(ref rngState, profile.AggressionPermille))
             {
                 ai.DesiredMoveX = toward;
                 ai.DesiredMoveY = 0;
@@ -232,6 +239,56 @@ public static class DeterministicAiController
                 ai.DesiredMoveX = away;
                 ai.DesiredMoveY = 0;
             }
+        }
+        // Lotus Fan Zoner / Aerial Control behavior at mid-far range.
+        else if (profile.Style == AiStyle.LotusZoner)
+        {
+            int roll = (int)(NextRng(ref rngState) % 1000);
+            if (!self.IsGrounded && roll < 750)
+            {
+                ai.DesiredMoveX = toward;
+                ai.DesiredHeldButtons = InputButtons.Attack; // Falling Blossom air_atk_1
+                ai.ActionHoldFrames = 2;
+            }
+            else if (self.Qi >= 20 && roll < profile.SkillUsageRatePermille)
+            {
+                ai.DesiredMoveX = toward;
+                ai.DesiredHeldButtons = InputButtons.Skill1; // Spinning Lotus Fan harass
+                ai.ActionHoldFrames = 2;
+            }
+            else if (self.IsGrounded && roll < profile.SkillUsageRatePermille + 220)
+            {
+                ai.DesiredMoveX = absX > profile.SpacingMax ? toward : away;
+                ai.DesiredHeldButtons = InputButtons.Jump; // Jump up for diagonal petal zoning
+                ai.ActionHoldFrames = 2;
+            }
+            else
+            {
+                ai.DesiredMoveX = absX < profile.SpacingMin ? away : (absX > profile.SpacingMax ? toward : (sbyte)0);
+            }
+            ai.DesiredMoveY = 0;
+        }
+        // Spear Midrange behavior: hold sweet-spot spacing and threaten lightning lunge skill_2.
+        else if (profile.Style == AiStyle.SpearMidrange && absX <= profile.SpacingMax + FixedInt.FromInt(2))
+        {
+            int roll = (int)(NextRng(ref rngState) % 1000);
+            if (self.Qi >= 25 && roll < profile.SkillUsageRatePermille / 2)
+            {
+                ai.DesiredMoveX = toward;
+                ai.DesiredHeldButtons = InputButtons.Skill2;
+                ai.ActionHoldFrames = 2;
+            }
+            else if (absX <= FixedInt.FromDecimal(3.4m) && roll < profile.AggressionPermille)
+            {
+                ai.DesiredMoveX = toward;
+                ai.DesiredHeldButtons = InputButtons.Attack;
+                ai.ActionHoldFrames = 2;
+            }
+            else
+            {
+                ai.DesiredMoveX = absX < profile.SpacingMin ? away : toward;
+            }
+            ai.DesiredMoveY = 0;
         }
         // Mid/long-range footsies, skill_1 projectile, or skill_2 gap-close.
         else if (absX > profile.SpacingMax)
