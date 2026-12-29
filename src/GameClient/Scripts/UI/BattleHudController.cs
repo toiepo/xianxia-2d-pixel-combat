@@ -15,6 +15,7 @@ public partial class BattleHudController : Control
     private ProgressBar _p1HpTrail = null!, _p1Hp = null!, _p1Qi = null!, _p1Guard = null!;
     private ProgressBar _p2HpTrail = null!, _p2Hp = null!, _p2Qi = null!, _p2Guard = null!;
     private Label _p1UltBadge = null!, _p2UltBadge = null!;
+    private SkillCooldownBarView _p1SkillBar = null!, _p2SkillBar = null!;
     private HBoxContainer _p1PipsRow = null!, _p2PipsRow = null!;
     private readonly Panel[] _p1Pips = new Panel[2];
     private readonly Panel[] _p2Pips = new Panel[2];
@@ -87,6 +88,8 @@ public partial class BattleHudController : Control
         _p1Guard.CustomMinimumSize = new Vector2(82, 3);
         _p1Guard.SizeFlagsHorizontal = SizeFlags.ShrinkBegin;
         p1Col.AddChild(_p1Guard);
+        _p1SkillBar = new SkillCooldownBarView(isP2: false);
+        p1Col.AddChild(_p1SkillBar);
 
         // Center Timer
         var timerBox = new PanelContainer { CustomMinimumSize = new Vector2(36, 26), SizeFlagsVertical = SizeFlags.ShrinkBegin };
@@ -123,6 +126,8 @@ public partial class BattleHudController : Control
         _p2Guard.CustomMinimumSize = new Vector2(82, 3);
         _p2Guard.SizeFlagsHorizontal = SizeFlags.ShrinkEnd;
         p2Col.AddChild(_p2Guard);
+        _p2SkillBar = new SkillCooldownBarView(isP2: true);
+        p2Col.AddChild(_p2SkillBar);
 
         _debugLine = MakeSmallLabel("", new Color(0.76f, 0.82f, 0.86f), HorizontalAlignment.Left);
         _debugLine.AddThemeFontSizeOverride("font_size", 7);
@@ -285,6 +290,7 @@ public partial class BattleHudController : Control
         _p1Qi.AddThemeStyleboxOverride("fill", sim.P1.Qi >= sim.P1.MaxQi ? FillQiFull : FillQiNormal);
         _p1UltBadge.Visible = sim.P1.Qi >= sim.P1.MaxQi;
         _p1Guard.MaxValue = sim.P1.MaxGuard; _p1Guard.Value = sim.P1.GuardHp.ToFloat();
+        _p1SkillBar.Sync(sim, 0);
 
         _p2Hp.MaxValue = sim.P2.MaxHp; _p2Hp.Value = sim.P2.Hp;
         _p2HpTrail.MaxValue = sim.P2.MaxHp; _p2HpTrail.Value = _p2TrailVal;
@@ -292,6 +298,7 @@ public partial class BattleHudController : Control
         _p2Qi.AddThemeStyleboxOverride("fill", sim.P2.Qi >= sim.P2.MaxQi ? FillQiFull : FillQiNormal);
         _p2UltBadge.Visible = sim.P2.Qi >= sim.P2.MaxQi;
         _p2Guard.MaxValue = sim.P2.MaxGuard; _p2Guard.Value = sim.P2.GuardHp.ToFloat();
+        _p2SkillBar.Sync(sim, 1);
 
         for (int i = 0; i < 2; i++)
         {

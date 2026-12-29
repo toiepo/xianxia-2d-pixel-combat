@@ -43,7 +43,7 @@ public partial class TrainingOverlayController : Control
 
         var leftCol = new VBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         leftCol.AddThemeConstantOverride("separation", 3);
-        leftCol.Position = new Vector2(6, 48);
+        leftCol.Position = new Vector2(6, 62);
         AddChild(leftCol);
 
         var statsPanel = new PanelContainer { MouseFilter = MouseFilterEnum.Ignore };
