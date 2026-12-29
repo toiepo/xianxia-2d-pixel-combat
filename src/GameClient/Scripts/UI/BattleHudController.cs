@@ -171,6 +171,12 @@ public partial class BattleHudController : Control
         AddChild(_bannerLabel);
     }
 
+    public void LoadSkillIcons(string assetsRoot, string p1CharId, string p2CharId)
+    {
+        _p1SkillBar?.LoadIcons(assetsRoot, p1CharId);
+        _p2SkillBar?.LoadIcons(assetsRoot, p2CharId);
+    }
+
     public void SyncImmediate(BattleSimulation sim)
     {
         _p1TrailVal = sim.P1.Hp;

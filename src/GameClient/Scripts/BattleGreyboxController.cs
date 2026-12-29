@@ -440,6 +440,7 @@ public partial class BattleGreyboxController : Node2D
         _stage.SetArena(arena.Value!);
         _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _debugRenderer.SetSimulation(_sim);
+        _hud.LoadSkillIcons(_assetsRoot, p1Id, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : p2Id);
         ReloadAnimationAssets(moves1.Value!);
     }
 
@@ -477,6 +478,7 @@ public partial class BattleGreyboxController : Node2D
         _matchEndOverlay.HideResult();
         _matchEndShown = false;
         _p1TotalDmg = _p2TotalDmg = _p1MaxCombo = _p2MaxCombo = 0;
+        _hud.LoadSkillIcons(_assetsRoot, cfg.P1CharacterId, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : cfg.P2CharacterId);
         _hud.SyncImmediate(_sim);
         _lastReloadMsg = $"Mode: {_testMode}";
     }
@@ -518,6 +520,7 @@ public partial class BattleGreyboxController : Node2D
         _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
         _fxManager.LoadVfxAssets(_assetsRoot);
         _audio.ReloadAssets(_assetsRoot);
+        _hud.LoadSkillIcons(_assetsRoot, p1Id, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : p2Id);
         string animErr = ReloadAnimationAssets(moves.Value!);
         SyncBossPalette();
         _lastReloadMsg = string.IsNullOrEmpty(animErr) ? $"Hot-Reload OK (tick {_sim.Tick})" : $"Data OK, Anim ERR: {animErr}";

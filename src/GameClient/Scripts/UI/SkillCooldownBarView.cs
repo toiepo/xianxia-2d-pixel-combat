@@ -56,6 +56,25 @@ public partial class SkillCooldownBarView : HBoxContainer
         }
     }
 
+    public void LoadIcons(string assetsRoot, string characterId)
+    {
+        string[] names = { "skill_1.png", "skill_2.png", "dash.png", "ult_cast.png" };
+        for (int i = 0; i < _slots.Length; i++)
+        {
+            if (_slots[i] is null) continue;
+            string primary = Path.Combine(assetsRoot, "Characters", characterId, "icons", names[i]);
+            string fallback = Path.Combine(assetsRoot, "Characters", "sword_cultivator_01", "icons", names[i]);
+            string chosen = File.Exists(primary) ? primary : (File.Exists(fallback) ? fallback : "");
+            if (string.IsNullOrEmpty(chosen))
+            {
+                _slots[i].SetIconTexture(null);
+                continue;
+            }
+            var img = new Image();
+            _slots[i].SetIconTexture(img.Load(chosen) == Error.Ok ? ImageTexture.CreateFromImage(img) : null);
+        }
+    }
+
     public void Sync(BattleSimulation sim, int playerIndex)
     {
         ref readonly var fighter = ref (playerIndex == 1 ? ref sim.P2 : ref sim.P1);

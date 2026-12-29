@@ -20,6 +20,7 @@ public partial class SkillCooldownSlot : Control
     private const float SlotSize = 20f;
 
     private SkillIconKind _kind;
+    private Texture2D? _iconTex;
     private Color _accent = new(0.28f, 0.80f, 0.88f);
     private Label _keyLabel = null!;
     private Label _cdLabel = null!;
@@ -39,6 +40,7 @@ public partial class SkillCooldownSlot : Control
     {
         CustomMinimumSize = new Vector2(SlotSize, SlotSize);
         MouseFilter = MouseFilterEnum.Ignore;
+        TextureFilter = TextureFilterEnum.Nearest;
 
         _keyLabel = new Label
         {
@@ -74,6 +76,12 @@ public partial class SkillCooldownSlot : Control
         _kind = kind;
         _accent = accent;
         if (_keyLabel is not null) _keyLabel.Text = keyHint;
+        QueueRedraw();
+    }
+
+    public void SetIconTexture(Texture2D? tex)
+    {
+        _iconTex = tex;
         QueueRedraw();
     }
 
@@ -132,13 +140,24 @@ public partial class SkillCooldownSlot : Control
                 new Color(_accent.R * 0.45f, _accent.G * 0.42f, _accent.B * 0.35f, 0.50f), true);
         }
 
-        Color iconCol = _isReady
-            ? _accent
-            : (_cooldownRatio > 0f
-                ? new Color(_accent.R * 0.42f, _accent.G * 0.42f, _accent.B * 0.42f, 0.85f)
-                : new Color(_accent.R * 0.55f, _accent.G * 0.55f, _accent.B * 0.55f, 0.72f));
-
-        DrawGlyph(iconCol);
+        if (_iconTex is not null)
+        {
+            Color tint = _isReady
+                ? new Color(0.90f, 0.90f, 0.90f, 1.0f)
+                : (_cooldownRatio > 0f
+                    ? new Color(0.42f, 0.42f, 0.46f, 0.92f)
+                    : new Color(0.55f, 0.55f, 0.60f, 0.88f));
+            DrawTextureRect(_iconTex, new Rect2(1f, 1f, SlotSize - 2f, SlotSize - 2f), false, tint);
+        }
+        else
+        {
+            Color iconCol = _isReady
+                ? _accent
+                : (_cooldownRatio > 0f
+                    ? new Color(_accent.R * 0.42f, _accent.G * 0.42f, _accent.B * 0.42f, 0.85f)
+                    : new Color(_accent.R * 0.55f, _accent.G * 0.55f, _accent.B * 0.55f, 0.72f));
+            DrawGlyph(iconCol);
+        }
 
         // Vertical cooldown sweep darkening remaining fraction from top to bottom.
         if (_cooldownRatio > 0f)
