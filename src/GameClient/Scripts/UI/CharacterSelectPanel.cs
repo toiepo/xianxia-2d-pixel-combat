@@ -13,11 +13,12 @@ namespace GameClient.UI;
 /// </summary>
 public partial class CharacterSelectPanel : PanelContainer
 {
-    public event Action<string, string>? MatchConfirmed;
+    public event Action<string, string, string>? MatchConfirmed;
     public event Action? BackRequested;
 
     private readonly RandomNumberGenerator _rng = new();
     private readonly Dictionary<string, Texture2D?> _avatars = new();
+    private readonly Dictionary<string, Texture2D?> _stageThumbs = new();
     private readonly List<PanelContainer> _cardFrames = new();
     private readonly List<TextureRect> _cardPortraits = new();
     private readonly List<Label> _cardBadges = new();
@@ -29,6 +30,7 @@ public partial class CharacterSelectPanel : PanelContainer
 
     private int _p1Idx;
     private int _p2Idx; // -1 = Random CPU opponent (allowed in vs AI / Training)
+    private int _stageIdx; // -1 = Random Stage
     private bool _p1Locked;
     private bool _p2Locked;
 
@@ -38,10 +40,16 @@ public partial class CharacterSelectPanel : PanelContainer
     private Label _p1Name = null!;
     private Label _p1Tag = null!;
     private Label _p1Status = null!;
+    private Label _p2Header = null!;
     private TextureRect _p2Portrait = null!;
     private Label _p2Name = null!;
     private Label _p2Tag = null!;
     private Label _p2Status = null!;
+    private PanelContainer _stageThumbFrame = null!;
+    private TextureRect _stageThumb = null!;
+    private Label _stageRandomMark = null!;
+    private Label _stageName = null!;
+    private Label _stageLayout = null!;
     private Button _backBtn = null!;
 
     private bool IsTwoPlayerPick => _mode == BattleMode.PvPLocal && !_vsAi;
@@ -56,7 +64,7 @@ public partial class CharacterSelectPanel : PanelContainer
         root.AddThemeConstantOverride("separation", 6);
         AddChild(root);
 
-        _modeTitle = new Label { Text = "CHỌN NHÂN VẬT", HorizontalAlignment = HorizontalAlignment.Center };
+        _modeTitle = new Label { Text = "CHARACTER SELECT", HorizontalAlignment = HorizontalAlignment.Center };
         _modeTitle.AddThemeFontSizeOverride("font_size", 11);
         _modeTitle.AddThemeColorOverride("font_color", new Color(0.90f, 0.80f, 0.42f));
         root.AddChild(_modeTitle);
@@ -66,7 +74,7 @@ public partial class CharacterSelectPanel : PanelContainer
         root.AddChild(body);
 
         // Left: P1 preview
-        (_p1Portrait, _p1Name, _p1Tag, _p1Status) = BuildPreviewSide(body, "P1", new Color(0.32f, 0.86f, 0.92f));
+        (_, _p1Portrait, _p1Name, _p1Tag, _p1Status) = BuildPreviewSide(body, "PLAYER 1", new Color(0.32f, 0.86f, 0.92f));
 
         // Center: Avatar grid
         var gridWrap = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
@@ -111,7 +119,9 @@ public partial class CharacterSelectPanel : PanelContainer
         }
 
         // Right: P2 / CPU / Boss preview
-        (_p2Portrait, _p2Name, _p2Tag, _p2Status) = BuildPreviewSide(body, "ĐỐI THỦ", new Color(0.90f, 0.42f, 0.42f));
+        (_p2Header, _p2Portrait, _p2Name, _p2Tag, _p2Status) = BuildPreviewSide(body, "PLAYER 2", new Color(0.90f, 0.42f, 0.42f));
+
+        BuildStageSelector(root);
 
         _hintLabel = new Label { Text = "", HorizontalAlignment = HorizontalAlignment.Center };
         _hintLabel.AddThemeFontSizeOverride("font_size", 7);
@@ -120,7 +130,7 @@ public partial class CharacterSelectPanel : PanelContainer
 
         var footer = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
         root.AddChild(footer);
-        _backBtn = new Button { Text = "Quay lại (Esc)", CustomMinimumSize = new Vector2(100, 18), FocusMode = FocusModeEnum.None };
+        _backBtn = new Button { Text = "Back (Esc)", CustomMinimumSize = new Vector2(100, 18), FocusMode = FocusModeEnum.None };
         _backBtn.AddThemeFontSizeOverride("font_size", 8);
         _backBtn.Pressed += () =>
         {
@@ -140,6 +150,10 @@ public partial class CharacterSelectPanel : PanelContainer
 
         for (int i = 0; i < CharacterRoster.Playable.Length && i < _cardPortraits.Count; i++)
             _cardPortraits[i].Texture = _avatars.GetValueOrDefault(CharacterRoster.Playable[i].Id);
+
+        _stageThumbs.Clear();
+        foreach (var st in StageRoster.All)
+            _stageThumbs[st.Id] = StageRoster.LoadThumb(assetsRoot, st.ThumbRelPath);
     }
 
     public void Open(BattleMode mode, bool vsAi, string aiDifficulty)
@@ -150,21 +164,23 @@ public partial class CharacterSelectPanel : PanelContainer
         var cfg = GameSessionConfig.GetOrCreateFallback();
         _p1Idx = FindIndex(cfg.P1CharacterId);
         _p2Idx = IsTwoPlayerPick ? FindIndex(cfg.P2CharacterId) : -1;
+        _stageIdx = mode == BattleMode.PvEBoss
+            ? StageRoster.FindIndex("sword_tomb_01")
+            : (cfg.RandomizeStage ? -1 : StageRoster.FindIndex(cfg.StageId));
         _p1Locked = false;
         _p2Locked = false;
 
         _modeTitle.Text = mode switch
         {
-            BattleMode.PvEBoss => "ĐẤU BOSS — CHỌN NHÂN VẬT",
-            BattleMode.Training => "PHÒNG TẬP — CHỌN NHÂN VẬT",
-            _ when vsAi => $"ĐẤU MÁY ({aiDifficulty.ToUpperInvariant()}) — CHỌN NHÂN VẬT",
-            _ => "ĐỐI KHÁNG 2 NGƯỜI — CHỌN NHÂN VẬT"
+            BattleMode.PvEBoss => "CHARACTER SELECT • BOSS",
+            BattleMode.Training => "CHARACTER SELECT • TRAINING",
+            _ when vsAi => $"CHARACTER SELECT • CPU ({aiDifficulty.ToUpperInvariant()})",
+            _ => "CHARACTER SELECT • LOCAL VS"
         };
+        _p2Header.Text = mode == BattleMode.PvEBoss ? "BOSS" : (IsTwoPlayerPick ? "PLAYER 2" : "CPU");
         _hintLabel.Text = IsTwoPlayerPick
-            ? "P1: A/D + J/Space | P2: ←/→ + KP1/Enter | Chuột: P1 → P2 | Esc: Lùi"
-            : (mode == BattleMode.PvEBoss
-                ? "P1: A/D hoặc Chuột để chọn • J/Space/Enter xác nhận • Esc: Quay lại"
-                : "P1: A/D hoặc ←/→ / Chuột để chọn • Đối thủ Máy: Ngẫu nhiên • J/Space/Enter xác nhận");
+            ? "P1: A/D+J | P2: ←/→+KP1 | Q/E: Stage | R: Random | Esc: Back"
+            : "A/D or ←/→: Fighter | Q/E: Stage | R: Random | J/Enter: Start";
 
         Visible = true;
         RefreshVisuals();
@@ -182,6 +198,16 @@ public partial class CharacterSelectPanel : PanelContainer
             if (IsTwoPlayerPick && _p2Locked) { _p2Locked = false; RefreshVisuals(); return; }
             if (_p1Locked) { _p1Locked = false; RefreshVisuals(); return; }
             BackRequested?.Invoke();
+            return;
+        }
+        if (keycode is Key.Q or Key.E)
+        {
+            CycleStage(keycode == Key.Q ? -1 : 1);
+            return;
+        }
+        if (keycode == Key.R)
+        {
+            SelectRandomStage();
             return;
         }
 
@@ -258,17 +284,18 @@ public partial class CharacterSelectPanel : PanelContainer
         {
             var cfg = GameSessionConfig.GetOrCreateFallback();
             string p1Id = CharacterRoster.Playable[_p1Idx].Id;
+            string stageId = ResolveSelectedStageId(cfg);
             if (_mode == BattleMode.PvEBoss)
             {
                 cfg.RandomizeP2 = false;
-                MatchConfirmed?.Invoke(p1Id, "sword_cultivator_01");
+                MatchConfirmed?.Invoke(p1Id, "sword_cultivator_01", stageId);
             }
             else
             {
                 cfg.RandomizeP2 = true;
                 _rng.Randomize();
                 string p2Id = CharacterRoster.PickRandomId(_rng);
-                MatchConfirmed?.Invoke(p1Id, p2Id);
+                MatchConfirmed?.Invoke(p1Id, p2Id, stageId);
             }
         }
     }
@@ -282,9 +309,39 @@ public partial class CharacterSelectPanel : PanelContainer
 
         if (_p1Locked)
         {
-            GameSessionConfig.GetOrCreateFallback().RandomizeP2 = false;
-            MatchConfirmed?.Invoke(CharacterRoster.Playable[_p1Idx].Id, CharacterRoster.Playable[_p2Idx].Id);
+            var cfg = GameSessionConfig.GetOrCreateFallback();
+            cfg.RandomizeP2 = false;
+            string stageId = ResolveSelectedStageId(cfg);
+            MatchConfirmed?.Invoke(CharacterRoster.Playable[_p1Idx].Id, CharacterRoster.Playable[_p2Idx].Id, stageId);
         }
+    }
+
+    private string ResolveSelectedStageId(GameSessionConfig cfg)
+    {
+        if (_stageIdx < 0)
+        {
+            cfg.RandomizeStage = true;
+            _rng.Randomize();
+            return StageRoster.PickRandomId(_rng);
+        }
+        cfg.RandomizeStage = false;
+        return StageRoster.All[_stageIdx].Id;
+    }
+
+    private void CycleStage(int dir)
+    {
+        int span = StageRoster.All.Length + 1; // [-1 (Random), 0..N-1]
+        int shifted = (_stageIdx + 1 + dir + span) % span;
+        _stageIdx = shifted - 1;
+        AudioManager.GetOrCreateFallback().PlayUiMove();
+        RefreshStageVisuals();
+    }
+
+    private void SelectRandomStage()
+    {
+        _stageIdx = -1;
+        AudioManager.GetOrCreateFallback().PlayUiConfirm();
+        RefreshStageVisuals();
     }
 
     private void RefreshVisuals()
@@ -294,7 +351,7 @@ public partial class CharacterSelectPanel : PanelContainer
         _p1Name.Text = p1.DisplayName;
         _p1Name.AddThemeColorOverride("font_color", p1.AccentColor);
         _p1Tag.Text = p1.ShortTag;
-        _p1Status.Text = _p1Locked ? "✓ ĐÃ CHỌN" : "Đang chọn...";
+        _p1Status.Text = _p1Locked ? "✓ READY" : "Selecting...";
         _p1Status.AddThemeColorOverride("font_color", _p1Locked ? new Color(0.35f, 0.90f, 0.52f) : new Color(0.75f, 0.85f, 0.90f));
 
         if (_mode == BattleMode.PvEBoss)
@@ -304,16 +361,16 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Name.Text = boss.DisplayName;
             _p2Name.AddThemeColorOverride("font_color", boss.AccentColor);
             _p2Tag.Text = boss.ShortTag;
-            _p2Status.Text = "CỐ ĐỊNH";
+            _p2Status.Text = "LOCKED";
             _p2Status.AddThemeColorOverride("font_color", boss.AccentColor);
         }
         else if (!IsTwoPlayerPick && _p2Idx < 0)
         {
             _p2Portrait.Texture = null;
-            _p2Name.Text = "NGẪU NHIÊN";
+            _p2Name.Text = "RANDOM";
             _p2Name.AddThemeColorOverride("font_color", new Color(0.88f, 0.72f, 0.40f));
-            _p2Tag.Text = _mode == BattleMode.Training ? "Mộc nhân AI" : "Đối thủ Máy";
-            _p2Status.Text = "Tự chọn khi vào trận";
+            _p2Tag.Text = _mode == BattleMode.Training ? "Training Dummy" : "CPU Opponent";
+            _p2Status.Text = "Random on start";
             _p2Status.AddThemeColorOverride("font_color", new Color(0.75f, 0.80f, 0.86f));
         }
         else if (!IsTwoPlayerPick)
@@ -322,8 +379,8 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Portrait.Texture = _avatars.GetValueOrDefault(p2.Id);
             _p2Name.Text = p2.DisplayName;
             _p2Name.AddThemeColorOverride("font_color", p2.AccentColor);
-            _p2Tag.Text = _mode == BattleMode.Training ? "Mộc nhân chỉ định" : "Đối thủ chỉ định";
-            _p2Status.Text = "←/→ để đổi (hoặc Random)";
+            _p2Tag.Text = _mode == BattleMode.Training ? "Selected Dummy" : "Selected CPU";
+            _p2Status.Text = "Random on start";
             _p2Status.AddThemeColorOverride("font_color", new Color(0.75f, 0.85f, 0.90f));
         }
         else
@@ -333,7 +390,7 @@ public partial class CharacterSelectPanel : PanelContainer
             _p2Name.Text = p2.DisplayName;
             _p2Name.AddThemeColorOverride("font_color", new Color(0.92f, 0.48f, 0.46f));
             _p2Tag.Text = p2.ShortTag;
-            _p2Status.Text = _p2Locked ? "✓ ĐÃ CHỌN" : "Đang chọn...";
+            _p2Status.Text = _p2Locked ? "✓ READY" : "Selecting...";
             _p2Status.AddThemeColorOverride("font_color", _p2Locked ? new Color(0.35f, 0.90f, 0.52f) : new Color(0.88f, 0.65f, 0.62f));
         }
 
@@ -349,9 +406,112 @@ public partial class CharacterSelectPanel : PanelContainer
             _cardBadges[i].Text = isP1 && isP2 ? "P1 / P2" : isP1 ? "P1" : isP2 ? (IsTwoPlayerPick ? "P2" : "CPU") : CharacterRoster.Playable[i].ShortTag.Split('•')[0].Trim();
             _cardBadges[i].AddThemeColorOverride("font_color", border);
         }
+        RefreshStageVisuals();
     }
 
-    private static (TextureRect Portrait, Label Name, Label Tag, Label Status) BuildPreviewSide(HBoxContainer parent, string header, Color accent)
+    private void BuildStageSelector(VBoxContainer root)
+    {
+        var strip = new PanelContainer();
+        strip.AddThemeStyleboxOverride("panel", MakeFrameBox(new Color(0.06f, 0.09f, 0.14f, 0.88f), new Color(0.42f, 0.50f, 0.58f, 0.72f)));
+        root.AddChild(strip);
+
+        var row = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        row.AddThemeConstantOverride("separation", 6);
+        strip.AddChild(row);
+
+        var prevBtn = new Button { Text = "< Q", CustomMinimumSize = new Vector2(28, 22), FocusMode = FocusModeEnum.None };
+        prevBtn.AddThemeFontSizeOverride("font_size", 7);
+        prevBtn.Pressed += () => CycleStage(-1);
+        row.AddChild(prevBtn);
+
+        _stageThumbFrame = new PanelContainer { CustomMinimumSize = new Vector2(88, 48) };
+        _stageThumbFrame.AddThemeStyleboxOverride("panel", new StyleBoxFlat
+        {
+            BgColor = new Color(0.04f, 0.06f, 0.10f, 0.96f),
+            BorderColor = new Color(0.76f, 0.62f, 0.30f, 0.88f),
+            BorderWidthLeft = 1, BorderWidthRight = 1, BorderWidthTop = 1, BorderWidthBottom = 1
+        });
+        row.AddChild(_stageThumbFrame);
+
+        var thumbStack = new Control { CustomMinimumSize = new Vector2(86, 46), MouseFilter = MouseFilterEnum.Ignore };
+        _stageThumbFrame.AddChild(thumbStack);
+
+        _stageThumb = new TextureRect
+        {
+            ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+            StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+            TextureFilter = TextureFilterEnum.Nearest,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _stageThumb.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        thumbStack.AddChild(_stageThumb);
+
+        _stageRandomMark = new Label
+        {
+            Text = "?",
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Visible = false,
+            MouseFilter = MouseFilterEnum.Ignore
+        };
+        _stageRandomMark.SetAnchorsAndOffsetsPreset(LayoutPreset.FullRect);
+        _stageRandomMark.AddThemeFontSizeOverride("font_size", 22);
+        _stageRandomMark.AddThemeColorOverride("font_color", new Color(0.88f, 0.71f, 0.32f));
+        thumbStack.AddChild(_stageRandomMark);
+
+        var info = new VBoxContainer { CustomMinimumSize = new Vector2(126, 0), Alignment = BoxContainer.AlignmentMode.Center };
+        info.AddThemeConstantOverride("separation", 1);
+        row.AddChild(info);
+
+        var hdr = new Label { Text = "STAGE SELECT" };
+        hdr.AddThemeFontSizeOverride("font_size", 6);
+        hdr.AddThemeColorOverride("font_color", new Color(0.70f, 0.78f, 0.84f));
+        info.AddChild(hdr);
+
+        _stageName = new Label { Text = "Cloud Pavilion Summit", ClipText = true, TextOverrunBehavior = TextServer.OverrunBehavior.TrimEllipsis };
+        _stageName.AddThemeFontSizeOverride("font_size", 8);
+        _stageName.AddThemeColorOverride("font_color", new Color(0.89f, 0.77f, 0.43f));
+        info.AddChild(_stageName);
+
+        _stageLayout = new Label { Text = "2 SYM PLATS" };
+        _stageLayout.AddThemeFontSizeOverride("font_size", 6);
+        _stageLayout.AddThemeColorOverride("font_color", new Color(0.62f, 0.80f, 0.84f));
+        info.AddChild(_stageLayout);
+
+        var nextBtn = new Button { Text = "E >", CustomMinimumSize = new Vector2(28, 22), FocusMode = FocusModeEnum.None };
+        nextBtn.AddThemeFontSizeOverride("font_size", 7);
+        nextBtn.Pressed += () => CycleStage(1);
+        row.AddChild(nextBtn);
+
+        var randBtn = new Button { Text = "R: Rnd", CustomMinimumSize = new Vector2(36, 22), FocusMode = FocusModeEnum.None };
+        randBtn.AddThemeFontSizeOverride("font_size", 7);
+        randBtn.Pressed += SelectRandomStage;
+        row.AddChild(randBtn);
+    }
+
+    private void RefreshStageVisuals()
+    {
+        if (_stageName is null) return;
+        if (_stageIdx < 0)
+        {
+            _stageThumb.Texture = null;
+            _stageThumb.Visible = false;
+            _stageRandomMark.Visible = true;
+            _stageName.Text = "RANDOM STAGE";
+            _stageName.AddThemeColorOverride("font_color", new Color(0.88f, 0.71f, 0.32f));
+            _stageLayout.Text = "ANY LAYOUT";
+            return;
+        }
+        var st = StageRoster.All[_stageIdx];
+        _stageThumb.Texture = _stageThumbs.GetValueOrDefault(st.Id);
+        _stageThumb.Visible = true;
+        _stageRandomMark.Visible = false;
+        _stageName.Text = st.DisplayName;
+        _stageName.AddThemeColorOverride("font_color", st.AccentColor);
+        _stageLayout.Text = st.LayoutTag;
+    }
+
+    private static (Label Header, TextureRect Portrait, Label Name, Label Tag, Label Status) BuildPreviewSide(HBoxContainer parent, string header, Color accent)
     {
         var box = new VBoxContainer { CustomMinimumSize = new Vector2(102, 0), Alignment = BoxContainer.AlignmentMode.Center };
         box.AddThemeConstantOverride("separation", 2);
@@ -386,7 +546,7 @@ public partial class CharacterSelectPanel : PanelContainer
         status.AddThemeFontSizeOverride("font_size", 7);
         box.AddChild(status);
 
-        return (portrait, name, tag, status);
+        return (hdr, portrait, name, tag, status);
     }
 
     private static int FindIndex(string id)

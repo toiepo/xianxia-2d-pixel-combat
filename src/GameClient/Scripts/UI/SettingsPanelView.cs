@@ -34,26 +34,26 @@ public partial class SettingsPanelView : PanelContainer
 
         var title = new Label
         {
-            Text = "CÀI ĐẶT",
+            Text = "SETTINGS",
             HorizontalAlignment = HorizontalAlignment.Center
         };
         title.AddThemeFontSizeOverride("font_size", 11);
         title.AddThemeColorOverride("font_color", new Color(0.88f, 0.78f, 0.42f));
         root.AddChild(title);
 
-        (_masterSlider, _masterVal) = AddSliderRow(root, "Âm lượng tổng", v =>
+        (_masterSlider, _masterVal) = AddSliderRow(root, "Master Volume", v =>
         {
             GameSessionConfig.GetOrCreateFallback().MasterVolume = v;
             GameSessionConfig.SetBusVolume("Master", v);
             _masterVal.Text = $"{(int)Mathf.Round(v * 100)}%";
         });
-        (_bgmSlider, _bgmVal) = AddSliderRow(root, "Nhạc nền (BGM)", v =>
+        (_bgmSlider, _bgmVal) = AddSliderRow(root, "BGM Volume", v =>
         {
             GameSessionConfig.GetOrCreateFallback().BgmVolume = v;
             GameSessionConfig.SetBusVolume("BGM", v);
             _bgmVal.Text = $"{(int)Mathf.Round(v * 100)}%";
         });
-        (_sfxSlider, _sfxVal) = AddSliderRow(root, "Hiệu ứng (SFX)", v =>
+        (_sfxSlider, _sfxVal) = AddSliderRow(root, "SFX Volume", v =>
         {
             GameSessionConfig.GetOrCreateFallback().SfxVolume = v;
             GameSessionConfig.SetBusVolume("SFX", v);
@@ -82,7 +82,7 @@ public partial class SettingsPanelView : PanelContainer
         };
         root.AddChild(_safeBtn);
 
-        _backBtn = MakeButton("Quay lại");
+        _backBtn = MakeButton("Back");
         _backBtn.Pressed += () => BackRequested?.Invoke();
         root.AddChild(_backBtn);
 
@@ -106,8 +106,8 @@ public partial class SettingsPanelView : PanelContainer
     private void RefreshLabels()
     {
         var cfg = GameSessionConfig.GetOrCreateFallback();
-        _vfxBtn.Text = $"Chất lượng VFX: {(cfg.VfxHighQuality ? "CAO" : "THẤP")}";
-        _safeBtn.Text = $"Khung Safe Area 20:9 (F8): {(cfg.SimulateSafeArea20x9 ? "BẬT" : "TẮT")}";
+        _vfxBtn.Text = $"VFX Quality: {(cfg.VfxHighQuality ? "High" : "Low")}";
+        _safeBtn.Text = $"Safe Area 20:9 (F8): {(cfg.SimulateSafeArea20x9 ? "ON" : "OFF")}";
     }
 
     private static (HSlider Slider, Label ValueLabel) AddSliderRow(VBoxContainer parent, string labelText, Action<float> onChanged)

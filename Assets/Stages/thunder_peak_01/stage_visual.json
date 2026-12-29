@@ -1,0 +1,11 @@
+{
+  "clear_color": "#060812",
+  "sky_top_color": "#0A0E18",
+  "parallax_far_x": 0.08,
+  "parallax_mid_x": 0.34,
+  "ambient_particles_type": "storm_rain",
+  "floor_offset_y": 0,
+  "prop_outer_margin_px": 18,
+  "boss_phase2_tint": "#C95A66",
+  "eclipse_flare": false
+}

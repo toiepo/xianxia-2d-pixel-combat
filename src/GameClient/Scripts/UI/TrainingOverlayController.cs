@@ -50,7 +50,7 @@ public partial class TrainingOverlayController : Control
         statsPanel.AddThemeStyleboxOverride("panel", MakeBox(new Color(0.04f, 0.07f, 0.10f, 0.78f), new Color(0.42f, 0.56f, 0.62f, 0.75f)));
         leftCol.AddChild(statsPanel);
 
-        _statsLabel = new Label { Text = "Phòng Tập [Tab: Menu]", MouseFilter = MouseFilterEnum.Ignore };
+        _statsLabel = new Label { Text = "Training [Tab: Menu]", MouseFilter = MouseFilterEnum.Ignore };
         _statsLabel.AddThemeFontSizeOverride("font_size", 7);
         _statsLabel.AddThemeColorOverride("font_color", new Color(0.84f, 0.88f, 0.90f));
         statsPanel.AddChild(_statsLabel);
@@ -75,43 +75,43 @@ public partial class TrainingOverlayController : Control
         v.AddThemeConstantOverride("separation", 3);
         _menuPanel.AddChild(v);
 
-        var title = new Label { Text = "PHÒNG TẬP (Tab / Esc để đóng)", HorizontalAlignment = HorizontalAlignment.Center };
+        var title = new Label { Text = "TRAINING MODE (Tab / Esc to close)", HorizontalAlignment = HorizontalAlignment.Center };
         title.AddThemeFontSizeOverride("font_size", 9);
         title.AddThemeColorOverride("font_color", new Color(0.88f, 0.78f, 0.42f));
         v.AddChild(title);
 
         var dummyRow1 = MakeRow(v);
-        _firstMenuBtn = AddSmallBtn(dummyRow1, "Đứng yên", () => DummyModeSelected?.Invoke(DummyMode.Stand, ""));
-        AddSmallBtn(dummyRow1, "Đỡ hết", () => DummyModeSelected?.Invoke(DummyMode.GuardAll, ""));
-        AddSmallBtn(dummyRow1, "Đỡ sau đòn 1", () => DummyModeSelected?.Invoke(DummyMode.GuardAfterFirstHit, ""));
+        _firstMenuBtn = AddSmallBtn(dummyRow1, "Stand", () => DummyModeSelected?.Invoke(DummyMode.Stand, ""));
+        AddSmallBtn(dummyRow1, "Guard All", () => DummyModeSelected?.Invoke(DummyMode.GuardAll, ""));
+        AddSmallBtn(dummyRow1, "Auto-Guard", () => DummyModeSelected?.Invoke(DummyMode.GuardAfterFirstHit, ""));
 
         var dummyRow2 = MakeRow(v);
-        AddSmallBtn(dummyRow2, "Phản đòn", () => DummyModeSelected?.Invoke(DummyMode.CounterAttack, ""));
-        AddSmallBtn(dummyRow2, "AI Dễ", () => DummyModeSelected?.Invoke(DummyMode.AiControlled, "easy"));
-        AddSmallBtn(dummyRow2, "AI Thường", () => DummyModeSelected?.Invoke(DummyMode.AiControlled, "normal"));
-        AddSmallBtn(dummyRow2, "AI Khó", () => DummyModeSelected?.Invoke(DummyMode.AiControlled, "hard"));
+        AddSmallBtn(dummyRow2, "Counter", () => DummyModeSelected?.Invoke(DummyMode.CounterAttack, ""));
+        AddSmallBtn(dummyRow2, "CPU Easy", () => DummyModeSelected?.Invoke(DummyMode.AiControlled, "easy"));
+        AddSmallBtn(dummyRow2, "CPU Normal", () => DummyModeSelected?.Invoke(DummyMode.AiControlled, "normal"));
+        AddSmallBtn(dummyRow2, "CPU Hard", () => DummyModeSelected?.Invoke(DummyMode.AiControlled, "hard"));
 
         var toggleRow = MakeRow(v);
-        _regenBtn = AddSmallBtn(toggleRow, "Tự hồi: BẬT", () =>
+        _regenBtn = AddSmallBtn(toggleRow, "Auto-Regen: ON", () =>
         {
             _autoRegen = !_autoRegen;
             RefreshToggleLabels(hitboxOn: false, updateHitbox: false);
             AutoRegenToggled?.Invoke(_autoRegen);
         });
-        _maxQiBtn = AddSmallBtn(toggleRow, "Đầy Khí: TẮT", () =>
+        _maxQiBtn = AddSmallBtn(toggleRow, "Infinite Qi: OFF", () =>
         {
             _alwaysMaxQi = !_alwaysMaxQi;
             RefreshToggleLabels(hitboxOn: false, updateHitbox: false);
             AlwaysMaxQiToggled?.Invoke(_alwaysMaxQi);
         });
-        _hitboxBtn = AddSmallBtn(toggleRow, "Hitbox (F1)", () => HitboxToggleRequested?.Invoke());
+        _hitboxBtn = AddSmallBtn(toggleRow, "Hitboxes (F1)", () => HitboxToggleRequested?.Invoke());
 
         var resetRow = MakeRow(v);
-        AddSmallBtn(resetRow, "Giữa sân", () => PositionResetRequested?.Invoke(TrainingResetPreset.Center));
-        AddSmallBtn(resetRow, "Góc trái", () => PositionResetRequested?.Invoke(TrainingResetPreset.LeftCorner));
-        AddSmallBtn(resetRow, "Góc phải", () => PositionResetRequested?.Invoke(TrainingResetPreset.RightCorner));
+        AddSmallBtn(resetRow, "Center", () => PositionResetRequested?.Invoke(TrainingResetPreset.Center));
+        AddSmallBtn(resetRow, "Left Corner", () => PositionResetRequested?.Invoke(TrainingResetPreset.LeftCorner));
+        AddSmallBtn(resetRow, "Right Corner", () => PositionResetRequested?.Invoke(TrainingResetPreset.RightCorner));
 
-        AddSmallBtn(v, "Đóng", () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); CloseMenu(); });
+        AddSmallBtn(v, "Close", () => { GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiCancel(); CloseMenu(); });
     }
 
     public void ToggleMenu()
@@ -166,7 +166,7 @@ public partial class TrainingOverlayController : Control
         _statsLabel.Text =
             $"Last:{_lastHitDamage} | Combo:{_comboDamage} | Max:{_maxCombo}\n" +
             $"P1:{sim.P1.State} f:{sim.P1.StateFrame} | Adv:{advStr}\n" +
-            $"[Tab] Tùy chỉnh  [R] Reset";
+            $"[Tab] Options  [R] Reset";
         RefreshToggleLabels(hitboxOn, updateHitbox: true);
     }
 
@@ -179,10 +179,10 @@ public partial class TrainingOverlayController : Control
 
     private void RefreshToggleLabels(bool hitboxOn, bool updateHitbox)
     {
-        _regenBtn.Text = $"Tự hồi: {(_autoRegen ? "BẬT" : "TẮT")}";
-        _maxQiBtn.Text = $"Đầy Khí: {(_alwaysMaxQi ? "BẬT" : "TẮT")}";
+        _regenBtn.Text = $"Auto-Regen: {(_autoRegen ? "ON" : "OFF")}";
+        _maxQiBtn.Text = $"Infinite Qi: {(_alwaysMaxQi ? "ON" : "OFF")}";
         if (updateHitbox)
-            _hitboxBtn.Text = $"Hitbox: {(hitboxOn ? "BẬT" : "TẮT")}";
+            _hitboxBtn.Text = $"Hitboxes: {(hitboxOn ? "ON" : "OFF")}";
     }
 
     private static HBoxContainer MakeRow(VBoxContainer parent)
@@ -199,7 +199,7 @@ public partial class TrainingOverlayController : Control
         b.AddThemeFontSizeOverride("font_size", 7);
         b.Pressed += () =>
         {
-            if (text != "Đóng") GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
+            if (text != "Close") GameClient.Audio.AudioManager.GetOrCreateFallback().PlayUiConfirm();
             onPressed();
         };
         parent.AddChild(b);

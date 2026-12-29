@@ -23,6 +23,8 @@ public partial class GameSessionConfig : Node
     public bool RandomizeP2 { get; set; } = false;
     public string AiDifficulty { get; set; } = "normal";
     public string BossConfigRelPath { get; set; } = "Characters/boss_sword_demon_01/boss_config.json";
+    public string StageId { get; set; } = "cloud_pavilion_01";
+    public bool RandomizeStage { get; set; } = false;
     public bool OpenModeSelectOnMenu { get; set; } = false;
 
     public bool VfxHighQuality { get; set; } = true;

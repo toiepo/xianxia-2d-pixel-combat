@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Xianxia 2D Pixel Combat"
+config/name="IMMORTAL BLADE DUEL"
 run/main_scene="res://Scenes/MainMenu.tscn"
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
@@ -41,3 +41,4 @@ buses/default_bus_layout="res://default_bus_layout.tres"
 textures/canvas_textures/default_texture_filter=0
 viewport/hdr_2d=true
 2d/snap/snap_2d_transforms_to_pixel=true
+environment/defaults/default_clear_color=Color(0.0196078, 0.0352941, 0.0784314, 1)

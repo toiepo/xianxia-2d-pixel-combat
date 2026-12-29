@@ -1,0 +1,14 @@
+{
+  "arena_id": "sword_tomb_01",
+  "display_name": "Asura Sword Tomb",
+  "bounds": { "left_x": -18.0, "right_x": 18.0, "floor_y": 0.0, "ceiling_y": 16.0 },
+  "max_player_separation": 26.0,
+  "spawn_points": {
+    "p1": { "x": -5.0, "y": 0.0, "facing": 1 },
+    "p2": { "x": 5.0, "y": 0.0, "facing": -1 }
+  },
+  "platforms": [
+    { "center_x": -5.5, "y": 4.0, "width": 5.5, "one_way": true },
+    { "center_x": 5.5, "y": 4.0, "width": 5.5, "one_way": true }
+  ]
+}

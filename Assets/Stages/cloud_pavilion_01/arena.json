@@ -1,6 +1,6 @@
 {
   "arena_id": "cloud_pavilion_01",
-  "display_name": "Vân Đỉnh Luận Kiếm Đài",
+  "display_name": "Cloud Pavilion Summit",
   "bounds": { "left_x": -18.0, "right_x": 18.0, "floor_y": 0.0, "ceiling_y": 16.0 },
   "max_player_separation": 26.0,
   "spawn_points": {

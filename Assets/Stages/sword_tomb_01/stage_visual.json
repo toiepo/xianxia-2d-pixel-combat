@@ -1,0 +1,11 @@
+{
+  "clear_color": "#010101",
+  "sky_top_color": "#080508",
+  "parallax_far_x": 0.08,
+  "parallax_mid_x": 0.35,
+  "ambient_particles_type": "asura_embers",
+  "floor_offset_y": 0,
+  "prop_outer_margin_px": 18,
+  "boss_phase2_tint": "#F05450",
+  "eclipse_flare": true
+}

@@ -1,6 +1,6 @@
 {
   "character_id": "sword_cultivator_01",
-  "display_name": "Thanh Vân Kiếm Tu",
+  "display_name": "Azure Swordsman",
   "pushbox": { "offset_x": 0.0, "offset_y": 1.45, "width": 1.3, "height": 2.9 },
   "default_hurtbox": { "offset_x": 0.0, "offset_y": 1.65, "width": 1.6, "height": 3.3 },
   "pve": {

@@ -90,6 +90,7 @@ public partial class BattleGreyboxController : Node2D
         _audio.SetPauseDuck(false);
         _audio.ReloadAssets(_assetsRoot);
         _fxManager.SetQuality(cfg.VfxHighQuality);
+        _stage.SetVfxHighQuality(cfg.VfxHighQuality);
         _fxManager.LoadVfxAssets(_assetsRoot);
         LoadInitialSimulation(cfg);
         SyncBgmForCurrentMatch();
@@ -99,7 +100,7 @@ public partial class BattleGreyboxController : Node2D
             _hud.SyncImmediate(_sim);
             if (_sim.Match.BattleMode == BattleMode.PvEBoss)
             {
-                _cutscene.StartPreMatchIntro();
+                _cutscene.StartPreMatchIntro(_sim.Arena.DisplayName);
                 _hudAlpha = 0f;
                 _hud.Visible = false;
                 _hud.Modulate = new Color(1f, 1f, 1f, 0f);
@@ -128,7 +129,7 @@ public partial class BattleGreyboxController : Node2D
         _pauseOverlay.ResumeRequested += ResumeFromPause;
         _pauseOverlay.RematchRequested += PerformRematch;
         _pauseOverlay.MainMenuRequested += () => ReturnToMenu(openModeSelect: false);
-        _pauseOverlay.VfxQualityChanged += h => { _vfxQuality.SetQuality(h); _fxManager.SetQuality(h); };
+        _pauseOverlay.VfxQualityChanged += h => { _vfxQuality.SetQuality(h); _fxManager.SetQuality(h); _stage.SetVfxHighQuality(h); };
         _pauseOverlay.SafeAreaToggled += s => _safeArea.SetSimulate20x9(s);
         _safeArea.AddChild(_pauseOverlay);
 
@@ -175,6 +176,7 @@ public partial class BattleGreyboxController : Node2D
             case Key.F3:
                 _vfxQuality.ToggleQuality();
                 _fxManager.SetQuality(_vfxQuality.IsHighQuality);
+                _stage.SetVfxHighQuality(_vfxQuality.IsHighQuality);
                 GameSessionConfig.GetOrCreateFallback().VfxHighQuality = _vfxQuality.IsHighQuality;
                 break;
             case Key.F4: CycleTestMode(); break;
@@ -257,7 +259,15 @@ public partial class BattleGreyboxController : Node2D
             }
         }
 
-        _cutscene.Tick(dt, _sim.SuperFreezeFrames, _camera);
+        string? ultCasterCharId = null;
+        if (_sim.SuperFreezeFrames > 0)
+        {
+            if (_sim.P1.SuperFreezeTriggered && _sim.P1.State == CoreSimulation.Combat.FighterStateId.Move)
+                ultCasterCharId = GetP1CharId();
+            else if (_sim.P2.SuperFreezeTriggered && _sim.P2.State == CoreSimulation.Combat.FighterStateId.Move)
+                ultCasterCharId = _sim.Match.BattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : GetP2CharId();
+        }
+        _cutscene.Tick(dt, _sim.SuperFreezeFrames, _camera, ultCasterCharId);
         _p1Sprite.ApplySnapshot(in _sim.P1, _p1Manifest, dt, _sim.SuperFreezeFrames);
         _p2Sprite.ApplySnapshot(in _sim.P2, _p2Manifest, dt, _sim.SuperFreezeFrames);
         bool isSuperFreeze = _sim.SuperFreezeFrames > 0;
@@ -342,20 +352,26 @@ public partial class BattleGreyboxController : Node2D
         _trainingOverlay.ResetStats();
 
         var cfg = GameSessionConfig.GetOrCreateFallback();
+        bool needReload = false;
         if (cfg.RandomizeP2 && cfg.SelectedBattleMode != BattleMode.PvEBoss && (cfg.VsAiEnabled || cfg.SelectedBattleMode == BattleMode.Training))
         {
             string prevP2 = cfg.P2CharacterId;
             string nextP2 = CharacterRoster.Playable[System.Random.Shared.Next(CharacterRoster.Playable.Length)].Id;
             cfg.P2CharacterId = nextP2;
-            if (!string.Equals(prevP2, nextP2, StringComparison.OrdinalIgnoreCase))
-                LoadInitialSimulation(cfg);
-            else
-                _sim.Reset();
+            if (!string.Equals(prevP2, nextP2, StringComparison.OrdinalIgnoreCase)) needReload = true;
         }
-        else
+        if (cfg.RandomizeStage)
         {
-            _sim.Reset();
+            string prevStage = cfg.StageId;
+            string nextStage = StageRoster.All[System.Random.Shared.Next(StageRoster.All.Length)].Id;
+            cfg.StageId = nextStage;
+            if (!string.Equals(prevStage, nextStage, StringComparison.OrdinalIgnoreCase)) needReload = true;
         }
+
+        if (needReload)
+            LoadInitialSimulation(cfg);
+        else
+            _sim.Reset();
 
         ResetPresentationState();
         SyncBossPalette();
@@ -458,7 +474,9 @@ public partial class BattleGreyboxController : Node2D
 
         ApplySessionMode(cfg);
         _stage.SetArena(arena.Value!);
-        _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
+        _stage.LoadStageAssets(GetStageDir(cfg.StageId));
+        _stage.SetVfxHighQuality(cfg.VfxHighQuality);
+        RenderingServer.SetDefaultClearColor(_stage.CurrentClearColor);
         _debugRenderer.SetSimulation(_sim);
         _hud.LoadSkillIcons(_assetsRoot, p1Id, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : p2Id);
         ReloadAnimationAssets(moves1.Value!, p2MovesVal!);
@@ -537,7 +555,9 @@ public partial class BattleGreyboxController : Node2D
         else _sim.HotReload(arena.Value!, stats.Value!, moves.Value!, mergedProjs, _aiProfiles, _bossConfig, p2StatsVal, p2MovesVal);
 
         _stage.SetArena(arena.Value!);
-        _stage.LoadStageAssets(Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01"));
+        _stage.LoadStageAssets(GetStageDir(cfg.StageId));
+        _stage.SetVfxHighQuality(cfg.VfxHighQuality);
+        RenderingServer.SetDefaultClearColor(_stage.CurrentClearColor);
         _fxManager.LoadVfxAssets(_assetsRoot);
         _audio.ReloadAssets(_assetsRoot);
         _hud.LoadSkillIcons(_assetsRoot, p1Id, cfg.SelectedBattleMode == BattleMode.PvEBoss ? "boss_sword_demon_01" : p2Id);
@@ -652,7 +672,12 @@ public partial class BattleGreyboxController : Node2D
 
     private string ResolveAssetsRoot() => Path.GetFullPath(Path.Combine(ProjectSettings.GlobalizePath("res://"), "..", "..", "Assets"));
     private string GetCharDir(string charId) => Path.Combine(_assetsRoot, "Characters", charId);
-    private string GetArenaPath() => Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01", "arena.json");
+    private string GetStageDir(string stageId)
+    {
+        string dir = Path.Combine(_assetsRoot, "Stages", stageId);
+        return File.Exists(Path.Combine(dir, "arena.json")) ? dir : Path.Combine(_assetsRoot, "Stages", "cloud_pavilion_01");
+    }
+    private string GetArenaPath() => Path.Combine(GetStageDir(GameSessionConfig.GetOrCreateFallback().StageId), "arena.json");
     private string GetStatsPathFor(string charId) => Path.Combine(GetCharDir(charId), "stats.json");
     private string GetMovesetPathFor(string charId) => Path.Combine(GetCharDir(charId), "moveset.json");
     private string GetProjectilesPathFor(string charId) => Path.Combine(GetCharDir(charId), "projectiles.json");

@@ -58,7 +58,7 @@ public partial class MatchEndOverlay : Control
         v.AddThemeConstantOverride("separation", 5);
         card.AddChild(v);
 
-        _titleLabel = new Label { Text = "CHIẾN THẮNG!", HorizontalAlignment = HorizontalAlignment.Center };
+        _titleLabel = new Label { Text = "VICTORY!", HorizontalAlignment = HorizontalAlignment.Center };
         _titleLabel.AddThemeFontSizeOverride("font_size", 15);
         _titleLabel.AddThemeColorOverride("font_color", new Color(0.90f, 0.80f, 0.36f));
         v.AddChild(_titleLabel);
@@ -77,9 +77,9 @@ public partial class MatchEndOverlay : Control
         _btnBox.AddThemeConstantOverride("separation", 3);
         v.AddChild(_btnBox);
 
-        _btnRematch = AddBtn(_btnBox, "Đấu lại (Rematch)", () => RematchRequested?.Invoke());
-        AddBtn(_btnBox, "Chọn lại chế độ", () => ModeSelectRequested?.Invoke());
-        AddBtn(_btnBox, "Về Menu chính", () => MainMenuRequested?.Invoke());
+        _btnRematch = AddBtn(_btnBox, "Rematch", () => RematchRequested?.Invoke());
+        AddBtn(_btnBox, "Character Select", () => ModeSelectRequested?.Invoke());
+        AddBtn(_btnBox, "Main Menu", () => MainMenuRequested?.Invoke());
     }
 
     public void ShowResult(BattleSimulation sim, int p1TotalDmg, int p2TotalDmg, int p1MaxCombo, int p2MaxCombo)
@@ -87,14 +87,14 @@ public partial class MatchEndOverlay : Control
         bool p1Won = sim.Match.MatchWinner == 0;
         bool isLocalPvp = sim.Match.BattleMode == BattleMode.PvPLocal && !sim.P2AiEnabled;
         _titleLabel.Text = isLocalPvp
-            ? (p1Won ? "NGƯỜI CHƠI 1 THẮNG!" : "NGƯỜI CHƠI 2 THẮNG!")
-            : (p1Won ? "CHIẾN THẮNG!" : "THẤT BẠI!");
+            ? (p1Won ? "PLAYER 1 WINS!" : "PLAYER 2 WINS!")
+            : (p1Won ? "VICTORY!" : "DEFEAT!");
         _titleLabel.AddThemeColorOverride("font_color", p1Won ? new Color(0.90f, 0.80f, 0.36f) : new Color(0.88f, 0.36f, 0.30f));
 
         _scoreLabel.Text = $"{sim.Match.P1RoundsWon} — {sim.Match.P2RoundsWon}";
         _statsLabel.Text =
-            $"Sát thương P1: {p1TotalDmg}  |  Max Combo: {p1MaxCombo}\n" +
-            $"Sát thương P2: {p2TotalDmg}  |  Max Combo: {p2MaxCombo}";
+            $"P1 Damage: {p1TotalDmg}  |  Max Combo: {p1MaxCombo}\n" +
+            $"P2 Damage: {p2TotalDmg}  |  Max Combo: {p2MaxCombo}";
 
         Visible = true;
         _btnRematch.GrabFocus();

@@ -70,7 +70,7 @@ public partial class BattleHudController : Control
         barRow.AddChild(p1Col);
         var p1Top = new HBoxContainer { MouseFilter = MouseFilterEnum.Ignore };
         p1Col.AddChild(p1Top);
-        _p1Name = MakeSmallLabel("KIẾM TU", new Color(0.65f, 0.88f, 0.82f), HorizontalAlignment.Left);
+        _p1Name = MakeSmallLabel("AZURE SWORDSMAN", new Color(0.65f, 0.88f, 0.82f), HorizontalAlignment.Left);
         _p1Name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         p1Top.AddChild(_p1Name);
         _p1PipsRow = BuildPips(_p1Pips);
@@ -83,7 +83,7 @@ public partial class BattleHudController : Control
         _p1Qi = BuildMiniBar(FillQiNormal, 5, reverse: false);
         _p1Qi.CustomMinimumSize = new Vector2(96, 5);
         p1Sub.AddChild(_p1Qi);
-        _p1UltBadge = MakeSmallLabel("ĐẦY KHÍ", new Color(0.88f, 0.82f, 0.40f), HorizontalAlignment.Left);
+        _p1UltBadge = MakeSmallLabel("MAX QI", new Color(0.88f, 0.82f, 0.40f), HorizontalAlignment.Left);
         _p1UltBadge.Visible = false;
         p1Sub.AddChild(_p1UltBadge);
         _p1Guard = BuildMiniBar(new StyleBoxFlat { BgColor = new Color(0.86f, 0.74f, 0.26f) }, 3, reverse: false);
@@ -110,7 +110,7 @@ public partial class BattleHudController : Control
         p2Col.AddChild(p2Top);
         _p2PipsRow = BuildPips(_p2Pips);
         p2Top.AddChild(_p2PipsRow);
-        _p2Name = MakeSmallLabel("ĐỐI THỦ", new Color(0.88f, 0.65f, 0.60f), HorizontalAlignment.Right);
+        _p2Name = MakeSmallLabel("OPPONENT", new Color(0.88f, 0.65f, 0.60f), HorizontalAlignment.Right);
         _p2Name.SizeFlagsHorizontal = SizeFlags.ExpandFill;
         p2Top.AddChild(_p2Name);
         (_p2HpTrail, _p2Hp) = BuildTrailingHpBar(FillP2HpNormal, reverse: true);
@@ -118,7 +118,7 @@ public partial class BattleHudController : Control
         var p2Sub = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.End, MouseFilter = MouseFilterEnum.Ignore };
         p2Sub.AddThemeConstantOverride("separation", 4);
         p2Col.AddChild(p2Sub);
-        _p2UltBadge = MakeSmallLabel("ĐẦY KHÍ", new Color(0.88f, 0.82f, 0.40f), HorizontalAlignment.Right);
+        _p2UltBadge = MakeSmallLabel("MAX QI", new Color(0.88f, 0.82f, 0.40f), HorizontalAlignment.Right);
         _p2UltBadge.Visible = false;
         p2Sub.AddChild(_p2UltBadge);
         _p2Qi = BuildMiniBar(FillQiNormal, 5, reverse: true);
@@ -228,19 +228,20 @@ public partial class BattleHudController : Control
                     else if (ev.ActorIndex == 1) _p2ComboDamage += ev.Value;
                     break;
                 case SimulationEventType.RoundStart:
-                    string rText = ev.Value >= 3 ? "HIỆP CUỐI — CHIẾN!" : $"HIỆP {ev.Value} — CHIẾN!";
+                    string rText = ev.Value >= 3 ? "FINAL ROUND — FIGHT!" : $"ROUND {ev.Value} — FIGHT!";
                     ShowBanner(rText, new Color(0.90f, 0.80f, 0.36f), 1.1f);
                     break;
                 case SimulationEventType.Ko:
-                    ShowBanner("HẠ GỤC!", new Color(0.90f, 0.36f, 0.28f), 1.3f);
+                    string koText = (sim.P1.Hp <= 0 && sim.P2.Hp <= 0) ? "DOUBLE K.O.!" : "K.O.!";
+                    ShowBanner(koText, new Color(0.90f, 0.36f, 0.28f), 1.3f);
                     break;
                 case SimulationEventType.RoundEnd:
                     if (sim.RoundTimerFrames <= 0)
-                        ShowBanner("HẾT GIỜ!", new Color(0.88f, 0.72f, 0.32f), 1.2f);
+                        ShowBanner("TIME OVER", new Color(0.88f, 0.72f, 0.32f), 1.2f);
                     break;
                 case SimulationEventType.BossPhaseChanged:
                     ApplyBossPhaseStyle(true);
-                    ShowBanner("MA KHÍ BỘC PHÁT!", new Color(0.90f, 0.28f, 0.32f), 1.4f);
+                    ShowBanner("PHASE II — BLOOD MOON", new Color(0.90f, 0.28f, 0.32f), 1.4f);
                     break;
             }
         }
@@ -271,9 +272,9 @@ public partial class BattleHudController : Control
         UpdateBars(sim);
 
         _p1ComboLabel.Visible = sim.P2.ComboCount >= 2;
-        if (_p1ComboLabel.Visible) _p1ComboLabel.Text = $"{sim.P2.ComboCount} LIÊN KÍCH\n{_p1ComboDamage} DMG";
+        if (_p1ComboLabel.Visible) _p1ComboLabel.Text = $"{sim.P2.ComboCount} {(sim.P2.ComboCount == 1 ? "HIT" : "HITS")}\n{_p1ComboDamage} DMG";
         _p2ComboLabel.Visible = sim.P1.ComboCount >= 2;
-        if (_p2ComboLabel.Visible) _p2ComboLabel.Text = $"{sim.P1.ComboCount} LIÊN KÍCH\n{_p2ComboDamage} DMG";
+        if (_p2ComboLabel.Visible) _p2ComboLabel.Text = $"{sim.P1.ComboCount} {(sim.P1.ComboCount == 1 ? "HIT" : "HITS")}\n{_p2ComboDamage} DMG";
 
         if (_bannerTimer > 0f)
         {
@@ -308,7 +309,7 @@ public partial class BattleHudController : Control
         _p1Name.Text = sim.Stats.DisplayName.ToUpperInvariant();
         string p2CharName = sim.P2Stats.DisplayName.ToUpperInvariant();
         _p2Name.Text = sim.Match.BattleMode == BattleMode.PvEBoss
-            ? (sim.Match.BossPhase >= 2 ? "HUYẾT KIẾM MA [P2]" : (sim.BossConfig?.DisplayName ?? "BOSS"))
+            ? (sim.Match.BossPhase >= 2 ? "BLOODBLADE LORD [P2]" : "BLOODBLADE LORD")
             : (isTraining ? $"{p2CharName} (DUMMY)" : (sim.P2AiEnabled ? $"{p2CharName} (AI)" : $"{p2CharName} (P2)"));
 
         _p1Hp.MaxValue = sim.P1.MaxHp; _p1Hp.Value = sim.P1.Hp;

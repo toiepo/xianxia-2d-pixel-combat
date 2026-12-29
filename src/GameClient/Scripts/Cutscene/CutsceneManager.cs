@@ -75,7 +75,7 @@ public partial class CutsceneManager : Node
             AnchorLeft = 0.1f, AnchorRight = 0.9f, AnchorTop = 0.16f, AnchorBottom = 0.3f,
             HorizontalAlignment = HorizontalAlignment.Center,
             VerticalAlignment = VerticalAlignment.Center,
-            Text = "VẠN KIẾM QUY TÔNG!",
+            Text = "MYRIAD SWORDS!",
             MouseFilter = Control.MouseFilterEnum.Ignore
         };
         _bannerLabel.AddThemeFontSizeOverride("font_size", 16);
@@ -85,11 +85,11 @@ public partial class CutsceneManager : Node
         _uiLayer.AddChild(_bannerLabel);
     }
 
-    public void StartPreMatchIntro()
+    public void StartPreMatchIntro(string stageDisplayName = "Cloud Pavilion Summit")
     {
         _preMatchActive = true;
         _preMatchElapsed = 0f;
-        _dialogueFull = "Vân Đỉnh Luận Kiếm — Xuất kiếm phân thắng bại!  [Space/Enter/J: Bỏ qua]";
+        _dialogueFull = $"{stageDisplayName} — Let the duel begin!  [Space/Enter/J: Skip]";
         _typeProgress = 0f;
         _dialoguePanel.Visible = true;
         _dialogueLabel.Text = "";
@@ -112,7 +112,7 @@ public partial class CutsceneManager : Node
         ApplyVisuals();
     }
 
-    public void Tick(float delta, int superFreezeFrames, ArenaCameraController camera)
+    public void Tick(float delta, int superFreezeFrames, ArenaCameraController camera, string? ultCasterCharId = null)
     {
         if (_preMatchActive)
         {
@@ -127,6 +127,15 @@ public partial class CutsceneManager : Node
 
         // Ultimate Intro strictly tracks SuperFreezeFrames > 0 (never pauses sim independently).
         _ultActive = superFreezeFrames > 0;
+        if (_ultActive && !string.IsNullOrEmpty(ultCasterCharId))
+        {
+            _bannerLabel.Text = ultCasterCharId switch
+            {
+                "thunder_spear_01" => "THUNDER DRAGON SPEAR!",
+                "boss_sword_demon_01" => "BLOODBLADE CATACLYSM!",
+                _ => "MYRIAD SWORDS!"
+            };
+        }
         _bannerLabel.Visible = _ultActive;
 
         float targetBar = (_preMatchActive || _ultActive) ? 1f : 0f;
